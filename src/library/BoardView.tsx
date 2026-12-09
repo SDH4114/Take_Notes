@@ -130,7 +130,11 @@ export function BoardView(p: {
               {editing === col.id
                 ? <input class="input sm" defaultValue={col.name} autoFocus aria-label={lt('columnName')}
                   onBlur={(e) => rename(col, e.currentTarget.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(null); }} />
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                    // Escape = cancel: restore the name first, the blur that follows the unmount then saves no change.
+                    if (e.key === 'Escape') { e.currentTarget.value = col.name; setEditing(null); }
+                  }} />
                 : <h3 class="truncate" title={lt('renameColumn')} onDblClick={() => setEditing(col.id)}>{col.name}</h3>}
               <span class="nav-count">{cards.length}</span>
               <span class="grow" />
@@ -148,7 +152,7 @@ export function BoardView(p: {
                 const hl = hlCount.get(clipHighlightUrl(c)) ?? 0;
                 return (
                   <article key={c.id} draggable class={`card board-card ${done ? 'done' : ''} ${c.id === dragId ? 'dragging' : ''} ${drop?.before === c.id ? 'drop-before' : ''}`}
-                    tabIndex={0} onClick={() => p.onOpen(c)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(c); }}
+                    tabIndex={0} onClick={() => p.onOpen(c)} onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') p.onOpen(c); }}
                     onDragStart={(e) => { setDragId(c.id); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id); } }}
                     onDragOver={(e) => {
                       if (!dragId) return;

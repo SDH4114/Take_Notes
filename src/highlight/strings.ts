@@ -1,6 +1,11 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
-const dict = {
+export const dict = {
   ru: {
     menuHighlight: 'Выделить маркером',
     highlight: 'Выделить',
@@ -37,6 +42,11 @@ const dict = {
     unknownHighlight: 'Highlight not found',
     saveFailed: 'TakeNotes: could not save the highlight',
   },
+  az: az.highlight,
+  de: de.highlight,
+  fr: fr.highlight,
+  ja: ja.highlight,
+  zh: zh.highlight,
 } satisfies Dict<string>;
 
 export type HighlightStringKey = keyof (typeof dict)['en'];

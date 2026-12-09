@@ -9,12 +9,16 @@ export const DEFAULT_PALETTE = Object.values(LEGACY_COLORS);
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
+/** Own legacy names only: "constructor" etc. must not reach Object.prototype (this is the CSS-injection guard). */
+const legacy = (c: unknown): string | undefined =>
+  typeof c === 'string' && Object.hasOwn(LEGACY_COLORS, c) ? LEGACY_COLORS[c] : undefined;
+
 export const isHexColor = (c: unknown): c is string => typeof c === 'string' && HEX.test(c);
 
 /** Any stored color (legacy name or hex) → safe lowercase "#rrggbb"; unknown → yellow. */
 export function colorHex(c: string | undefined | null): string {
   if (isHexColor(c)) return c.toLowerCase();
-  return LEGACY_COLORS[c ?? ''] ?? LEGACY_COLORS.yellow!;
+  return legacy(c) ?? LEGACY_COLORS.yellow!;
 }
 
 /** Clean a user palette: valid hex only, lowercase, no duplicates; never empty. */
@@ -22,7 +26,7 @@ export function normalizePalette(colors: unknown): string[] {
   const out: string[] = [];
   if (Array.isArray(colors)) {
     for (const c of colors) {
-      const hex = isHexColor(c) ? c.toLowerCase() : typeof c === 'string' && LEGACY_COLORS[c] ? LEGACY_COLORS[c]! : null;
+      const hex = isHexColor(c) ? c.toLowerCase() : legacy(c) ?? null;
       if (hex && !out.includes(hex)) out.push(hex);
     }
   }

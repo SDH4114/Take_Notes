@@ -27,6 +27,35 @@ const toBase64 = (bytes: Uint8Array): string => {
  * Rewrite HTML into what html-to-pdfmake understands: <mark> → span with a solid background, <blockquote> → indented
  * div, inline <code> → shaded span, images → data: URLs (PNG/JPEG only; others become their alt text).
  */
+const PAGE_WIDTH = 460;
+
+/** Pixel width from a PNG IHDR or JPEG SOFn header; undefined when it can't be read. */
+export function imagePixelWidth(b: Uint8Array): number | undefined {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50) return v.getUint32(16);
+  if (b[0] !== 0xff || b[1] !== 0xd8) return undefined;
+  for (let i = 2; i + 9 < b.length;) {
+    if (b[i] !== 0xff) return undefined;
+    const marker = b[i + 1]!;
+    // SOF0..SOF15 except DHT (C4), JPG (C8), DAC (CC) carry the frame size.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return v.getUint16(i + 7);
+    i += 2 + v.getUint16(i + 2);
+  }
+  return undefined;
+}
+
+/** Natural size in pt (1 px = 0.75 pt), never wider than the text column; unknown size = full width. */
+function pdfImageWidth(dataUrl: string): number | null {
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  } catch {
+    return null; // not base64: the image is broken, not the export
+  }
+  const px = imagePixelWidth(bytes);
+  return px ? Math.max(1, Math.min(PAGE_WIDTH, Math.round(px * 0.75))) : PAGE_WIDTH;
+}
+
 export async function prepareForPdf(html: string, fetchFn: typeof fetch = fetch): Promise<string> {
   const tpl = parseHtml(html); // already sanitized by printdoc (DOMPurify); inert
   const root = tpl.content;
@@ -59,11 +88,12 @@ export async function prepareForPdf(html: string, fetchFn: typeof fetch = fetch)
         data = null; // offline / too big / blocked: fall back to the alt text
       }
     }
-    if (data) {
+    const width = data ? pdfImageWidth(data) : null;
+    if (data && width) {
       img.setAttribute('src', data);
       img.removeAttribute('width');
       img.removeAttribute('height');
-      img.setAttribute('style', 'width: 460px');
+      img.setAttribute('style', `width: ${width}px`);
     } else {
       const alt = img.getAttribute('alt')?.trim();
       img.replaceWith(alt ? document.createTextNode(`[${alt}]`) : document.createTextNode(''));
@@ -96,6 +126,8 @@ function loadLib() {
       pdfMake.setUrlAccessPolicy(() => false);
       return { pdfMake, html: h2p.default };
     });
+  // A failed chunk load (e.g. after an update) must not break every later export until reload.
+  lib.catch(() => { lib = null; });
   return lib;
 }
 

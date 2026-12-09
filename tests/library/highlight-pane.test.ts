@@ -99,4 +99,20 @@ describe('HighlightPane', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![1]).toMatchObject({ note: 'bye' });
   });
+
+  it('a failed save keeps the draft pending: a refresh does not replace it and unmount retries', async () => {
+    const host = await mount(stored);
+    send.mockRejectedValueOnce(new Error('asleep'));
+    await type(host.querySelector('#hl-short') as HTMLTextAreaElement, 'typed');
+    await settle(700);
+    expect(send).toHaveBeenCalledTimes(1);
+    // the record changed elsewhere (data/changed): the typed text must survive
+    const props = { h: { ...stored, updatedAt: '2026-06-02T00:00:00.000Z' }, projects: [], onJump: vi.fn(), onDelete: vi.fn(), onMove: vi.fn(), onOpenNote: vi.fn() };
+    await act(() => render(h(UiProvider, null, h(HighlightPane, props)), host));
+    expect((host.querySelector('#hl-short') as HTMLTextAreaElement).value).toBe('typed');
+    await act(() => render(null, host));
+    await settle(10);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![1]).toMatchObject({ note: 'typed' });
+  });
 });

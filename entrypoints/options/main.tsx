@@ -3,8 +3,11 @@ import { render } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import '@/src/ui/base.css';
+import { initPageLang } from '@/src/core/lang';
 import { getTheme, initTheme, setTheme, THEMES, type Theme } from '@/src/ui/theme';
 import { ut } from '@/src/ui/strings';
+import { LANG_NAMES, LANGS, isLang, uiLang, type Lang } from '@/src/core/i18n';
+import { getLangChoice, setLangChoice } from '@/src/core/lang';
 import './style.css';
 import { changedSettings, settings as settingsStore } from '@/src/core/storage';
 import { DEFAULT_SETTINGS, type CitationStyle, type Settings } from '@/src/core/types';
@@ -18,6 +21,7 @@ import { getSiteAccess, onSiteAccessChanged, setSiteAccess } from '@/src/sites/s
 import { t as st } from '@/src/sites/strings';
 
 initTheme();
+initPageLang();
 
 const STYLES: CitationStyle[] = ['gost', 'apa', 'mla'];
 
@@ -85,6 +89,7 @@ function Page() {
     <div class="page">
       <h1>{t('settings')}</h1>
 
+      <LanguageSection />
       <ThemeSection />
 
       <SitesSection />
@@ -142,6 +147,26 @@ function Page() {
 }
 
 render(<UiProvider><Page /></UiProvider>, document.getElementById('app')!);
+
+/** UI language. A change reloads this page (strings are read at render); other pages pick it up when opened. */
+function LanguageSection() {
+  const [choice, setChoice] = useState<Lang | 'auto'>('auto');
+  useEffect(() => { getLangChoice().then((l) => setChoice(l ?? 'auto')).catch(() => {}); }, []);
+  const pick = async (v: string) => {
+    const lang = isLang(v) ? v : null;
+    setChoice(lang ?? 'auto');
+    await setLangChoice(lang);
+    location.reload();
+  };
+  return (
+    <Section title={ut('language')} text={ut('languageText')}>
+      <select class="input" aria-label={ut('language')} value={choice} onChange={(e) => void pick((e.target as HTMLSelectElement).value)}>
+        <option value="auto">{ut('language_auto')} ({LANG_NAMES[uiLang()]})</option>
+        {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+      </select>
+    </Section>
+  );
+}
 
 function ThemeSection() {
   const [theme, setThemeState] = useState<Theme>(getTheme);

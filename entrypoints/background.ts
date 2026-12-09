@@ -7,10 +7,11 @@ import { setupCrawlBackground } from '@/src/crawl/background';
 import { setupExportBackground } from '@/src/export/background';
 import { setupYoutubeBackground } from '@/src/youtube/background';
 import { setupSitesBackground } from '@/src/sites/background';
+import { initLang } from '@/src/core/lang';
 
 export default defineBackground(() => {
   // One owner for context menus: wipe and recreate all items on install/update to avoid duplicate-id errors.
-  browser.runtime.onInstalled.addListener(() => {
+  const createMenus = () =>
     browser.contextMenus
       .removeAll()
       .then(() => {
@@ -18,7 +19,9 @@ export default defineBackground(() => {
         createHighlightMenus();
       })
       .catch((e) => console.error('[TakeNotes] menu setup failed', e));
-  });
+  // Menu titles are fixed at creation: load the chosen language first, re-create them when it changes.
+  const langReady = initLang(() => void createMenus());
+  browser.runtime.onInstalled.addListener(() => void langReady.then(createMenus));
   // Hide page menu items where TakeNotes is off (the content script also refuses such requests).
   setupSitesBackground([MENU_SELECTION, MENU_PAGE, MENU_HIGHLIGHT]);
   registerHandlers<BackgroundMessages>({

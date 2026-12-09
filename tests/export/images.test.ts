@@ -15,6 +15,10 @@ describe('collectImageUrls', () => {
     const md = '![a](https://x.com/a.png)\n![b](<https://x.com/b.jpg> "t")\n![c](data:image/png;base64,AAA)\n![d](https://x.com/a.png)';
     expect(collectImageUrls(md)).toEqual(['https://x.com/a.png', 'https://x.com/b.jpg']);
   });
+  it('keeps balanced parentheses inside the URL (Wikipedia file names)', () => {
+    const md = '![x](https://upload.wikimedia.org/a/Foo_(bar).jpg) and ![y](https://x.com/c.png "t")';
+    expect(collectImageUrls(md)).toEqual(['https://upload.wikimedia.org/a/Foo_(bar).jpg', 'https://x.com/c.png']);
+  });
 });
 
 describe('localizeImages', () => {

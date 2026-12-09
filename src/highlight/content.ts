@@ -16,12 +16,16 @@ const RETRY_DELAY_MS = 2000;
 const FOCUS_TIMEOUT_MS = 4000;
 const FOCUS_POLL_MS = 100;
 const FLASH_MS = 800;
+/** SPA route changes (pushState) fire no event a content script can see: poll the URL. */
+const URL_POLL_MS = 1000;
 
 export interface ControllerDeps {
   send?: typeof sendMessage;
   location?: Pick<URL, 'href'>;
   /** Delay of the single re-anchoring attempt for content that loads late (SPA). */
   retryDelayMs?: number;
+  /** How often to check for a route change without a page load. */
+  urlPollMs?: number;
   /** How long focusHighlight waits for the highlight to render. */
   focusTimeoutMs?: number;
   flashMs?: number;
@@ -183,7 +187,15 @@ export function createHighlightController(deps: ControllerDeps = {}) {
         toolbar.showError(t('saveFailed'));
       });
     }, loadPalette);
-    stopFns = [installMarkClicks(onMarkClick), () => toolbar.destroy()];
+    // Another route in a single-page app = another page: drop the old marks, load the new page's highlights.
+    let seenUrl = pageUrl();
+    const poll = setInterval(() => {
+      const now = pageUrl();
+      if (now === seenUrl) return;
+      seenUrl = now;
+      refresh().catch((e) => console.warn('[take-notes] loading highlights failed', e));
+    }, deps.urlPollMs ?? URL_POLL_MS);
+    stopFns = [installMarkClicks(onMarkClick), () => toolbar.destroy(), () => clearInterval(poll)];
   }
 
   function stop(): void {

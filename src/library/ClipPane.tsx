@@ -4,7 +4,7 @@ import { send } from '@/src/core/messages';
 import { assets as assetStore, clips as clipStore } from '@/src/core/storage';
 import type { Clip, Highlight, Project } from '@/src/core/types';
 import { normTag } from './graph';
-import { folderName } from './folders';
+import { folderPath, samePath } from './folders';
 import { domainOf, ExportMenu, errText, IconButton, Menu, useUi } from '@/src/ui/components';
 import { MarkdownEditor, type EditorApi } from '@/src/ui/editor';
 import { Icon } from '@/src/ui/icons';
@@ -66,7 +66,7 @@ export function ClipPane(p: {
         const d = draftRef.current;
         // Merge onto the stored clip (not the possibly stale prop) so a project move or other change is never reverted.
         const latest = await clipStore.get(clipRef.current.id);
-        if (!latest) { savedVer.current = Math.max(savedVer.current, v); return; } // deleted elsewhere
+        if (!latest) { savedVer.current = Math.max(savedVer.current, v); setStatus('saved'); return; } // deleted elsewhere
         await send('clip/update', { ...latest, title: d.title, markdown: d.markdown, note: d.note || undefined, ...patch });
         savedVer.current = Math.max(savedVer.current, v);
         if (ver.current === savedVer.current) setStatus('saved');
@@ -198,14 +198,14 @@ export function ClipPane(p: {
           {p.onMoveToFolder && (
             <Menu placement="down" align="left"
               items={[
-                ...(folderName(c.section) ? [{ label: lt('noFolder'), icon: 'note' as const, onSelect: () => p.onMoveToFolder!(null) }] : []),
-                ...(p.folders ?? []).filter((f) => f !== folderName(c.section)).map((f) => ({ label: f, icon: 'folder' as const, onSelect: () => p.onMoveToFolder!(f) })),
+                ...(folderPath(c.section) ? [{ label: lt('noFolder'), icon: 'note' as const, onSelect: () => p.onMoveToFolder!(null) }] : []),
+                ...(p.folders ?? []).filter((f) => !samePath(f, c.section)).map((f) => ({ label: f.split('/').join(' / '), icon: 'folder' as const, onSelect: () => p.onMoveToFolder!(f) })),
               ]}
               trigger={(toggle) => (
                 <button type="button" class="btn sm ghost" onClick={toggle} title={lt('moveToFolder')}
                   disabled={!(p.folders ?? []).length}>
                   <Icon name="folderPlus" size={13} />
-                  <span class="truncate move-name">{folderName(c.section) || lt('noFolder')}</span>
+                  <span class="truncate move-name">{folderPath(c.section).split('/').join(' / ') || lt('noFolder')}</span>
                   <Icon name="chevronDown" size={12} />
                 </button>
               )} />

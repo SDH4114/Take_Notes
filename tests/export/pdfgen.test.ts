@@ -31,6 +31,20 @@ describe('prepareForPdf', () => {
     const fetchFn = (async () => new Response(png, { headers: { 'content-type': 'image/png' } })) as unknown as typeof fetch;
     expect(await prepareForPdf('<img src="https://a.test/i.png">', fetchFn)).toContain('src="data:image/png;base64,iVBORw=="');
   });
+  it('keeps small images small: width from the PNG/JPEG header, capped at the page width', async () => {
+    const png = (w: number) => {
+      const b = new Uint8Array(24);
+      b.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+      new DataView(b.buffer).setUint32(16, w);
+      return b;
+    };
+    // JPEG: SOI, an APP0 segment, then SOF0 with height 10, width 40
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 10, 0, 40, 1, 1, 0x11, 0]);
+    const serve = (b: Uint8Array, type: string) => (async () => new Response(b as BodyInit, { headers: { 'content-type': type } })) as unknown as typeof fetch;
+    expect(await prepareForPdf('<img src="https://a.test/i.png">', serve(png(16), 'image/png'))).toContain('width: 12px');
+    expect(await prepareForPdf('<img src="https://a.test/i.png">', serve(png(4000), 'image/png'))).toContain('width: 460px');
+    expect(await prepareForPdf('<img src="https://a.test/i.jpg">', serve(jpeg, 'image/jpeg'))).toContain('width: 30px');
+  });
 });
 
 const now = '2026-01-01T00:00:00Z';

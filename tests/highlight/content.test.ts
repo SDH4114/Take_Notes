@@ -159,3 +159,23 @@ describe('marks interaction', () => {
     c.stop();
   });
 });
+
+describe('SPA navigation', () => {
+  it('reloads highlights when the page URL changes without a reload, ignoring hash-only changes', async () => {
+    const loc = { href: 'https://x.test/a' };
+    const c = createHighlightController({ send: send as never, location: loc, urlPollMs: 500 });
+    c.start();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(send).not.toHaveBeenCalledWith('highlight/listForUrl', expect.anything());
+    loc.href = 'https://x.test/a#section'; // same page identity
+    await vi.advanceTimersByTimeAsync(600);
+    expect(send).not.toHaveBeenCalledWith('highlight/listForUrl', expect.anything());
+    loc.href = 'https://x.test/b';
+    await vi.advanceTimersByTimeAsync(600);
+    expect(send).toHaveBeenCalledWith('highlight/listForUrl', { url: 'https://x.test/b' });
+    c.stop();
+    loc.href = 'https://x.test/c';
+    await vi.advanceTimersByTimeAsync(600);
+    expect(send).not.toHaveBeenCalledWith('highlight/listForUrl', { url: 'https://x.test/c' });
+  });
+});

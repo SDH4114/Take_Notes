@@ -41,11 +41,13 @@ export function HighlightPane(p: {
     chain.current = chain.current.then(async () => {
       try {
         const latest = await hlStore.get(h.id);
-        if (!latest) return; // deleted elsewhere
+        if (!latest) { setStatus('saved'); return; } // deleted elsewhere
         const d = draftRef.current;
         await send('highlight/save', { ...latest, note: d.note.trim() ? d.note : undefined, body: d.body.trim() ? d.body : undefined });
         if (!pending.current) setStatus('saved');
       } catch (e) {
+        // Still unsaved: keep it pending so a refresh does not overwrite the draft and unmount retries.
+        pending.current = true;
         setStatus('error');
         ui.toast(`${lt('saveFailed')}: ${errText(e)}`, true);
       }

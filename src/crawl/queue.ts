@@ -1,5 +1,5 @@
 // Crawler engine: sequential, polite, testable (fetch/sleep/extract are injected).
-import { readBodyCapped, sameOrigin } from '@/src/core/util';
+import { normalizeUrl, readBodyCapped, sameOrigin } from '@/src/core/util';
 import type { BookChapter, CrawlProgress, ExtractResult, TocEntry } from '@/src/core/types';
 
 export interface CrawlerDeps {
@@ -72,6 +72,9 @@ function isHtmlType(ct: string | null): boolean {
   return /^(text\/html|application\/xhtml\+xml)/i.test(ct.trim());
 }
 
+/** Thrown inside fetchPage when stop() came during a wait: not a page error. */
+class Stopped extends Error {}
+
 export class Crawler {
   private stopped = false;
   private errors: CrawlProgress['errors'] = [];
@@ -91,6 +94,7 @@ export class Crawler {
     const pages: CrawledPage[] = [];
     this.errors = [];
     this.stopped = false;
+    const seen = new Set<string>(); // final URLs: /a and /a/, or two entries redirecting to one page
 
     for (let i = 0; i < list.length; i++) {
       const entry = list[i]!;
@@ -99,9 +103,13 @@ export class Crawler {
       this.emit('running', i, list.length, entry.url);
       try {
         const { text, url } = await this.fetchPage(entry.url);
+        const key = normalizeUrl(url);
+        if (seen.has(key)) continue;
+        seen.add(key);
         const result = this.deps.extractHtml ? await this.deps.extractHtml(text, url) : this.deps.extract(parseHtml(text, url), url);
         pages.push({ entry, result });
       } catch (e) {
+        if (e instanceof Stopped) break;
         this.errors.push({ url: entry.url, message: e instanceof Error ? e.message : String(e) });
       }
     }
@@ -109,13 +117,15 @@ export class Crawler {
     const state: CrawlResult['state'] = this.stopped
       ? 'stopped'
       : list.length > 0 && pages.length === 0 ? 'error' : 'done';
-    this.emit(state, pages.length + this.errors.length, list.length);
+    // Skipped duplicates count as processed, so a finished crawl shows N of N.
+    this.emit(state, this.stopped ? pages.length + this.errors.length : list.length, list.length);
     return { state, pages, errors: [...this.errors] };
   }
 
   /** One request with a single retry on network error, 5xx or 429. */
   private async fetchPage(url: string): Promise<{ text: string; url: string }> {
     for (let attempt = 0; ; attempt++) {
+      if (this.stopped) throw new Stopped(); // Stop pressed during a backoff / Retry-After wait
       let res: Response;
       try {
         res = await this.deps.fetchFn(url);

@@ -53,8 +53,11 @@ export function slugifyFilename(name: string, max = 80): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max)
-    .trim();
-  return s && !/^\.+$/.test(s) ? s : 'untitled';
+    // Windows drops trailing dots/spaces, so "Notes." in a zip would not match the links to it.
+    .replace(/[.\s]+$/, '');
+  if (!s) return 'untitled';
+  // Reserved device names (also with an extension) can't be created on Windows.
+  return s.replace(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?=\.|$)/i, '$1_');
 }
 
 export const isHttpUrl = (u: string): boolean => /^https?:\/\//i.test(u);

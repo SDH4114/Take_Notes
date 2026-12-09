@@ -98,4 +98,23 @@ describe('installMarkClicks', () => {
     marks('h1')[0]!.click();
     expect(cb).toHaveBeenCalledTimes(1);
   });
+
+  it('a plain click on a highlighted link opens the note instead of following the link; Ctrl/Cmd-click still navigates', () => {
+    html('<p>see <a id="a" href="https://example.com/next">the next page</a></p>');
+    renderHighlight({ id: 'h2', color: 'blue', anchor: createAnchor(rangeForRaw('next page')) });
+    const cb = vi.fn();
+    const pageClick = vi.fn();
+    document.getElementById('a')!.addEventListener('click', pageClick);
+    const off = installMarkClicks(cb);
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true });
+    marks('h2')[0]!.dispatchEvent(plain);
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(pageClick).not.toHaveBeenCalled();
+    const ctrl = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    marks('h2')[0]!.dispatchEvent(ctrl);
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(ctrl.defaultPrevented).toBe(false);
+    off();
+  });
 });

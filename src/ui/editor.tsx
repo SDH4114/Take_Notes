@@ -17,6 +17,11 @@ import type { Highlight } from '@/src/core/types';
 import { IconButton } from './components';
 import { livePreview, setHighlights } from './livepreview';
 import type { IconName } from './icons';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 const t = translator({
   ru: {
@@ -27,6 +32,7 @@ const t = translator({
     heading: 'Heading (H1 / H2 / H3 / none)', bold: 'Bold', italic: 'Italic', mark: 'Highlight', strike: 'Strikethrough',
     code: 'Code', link: 'Link', quote: 'Quote', list: 'Bullet list', ordered: 'Numbered list', placeholder: 'Write in Markdown…',
   },
+  az: az.editor, de: de.editor, fr: fr.editor, ja: ja.editor, zh: zh.editor,
 });
 
 const isMac = /mac/i.test(globalThis.navigator?.platform ?? '');

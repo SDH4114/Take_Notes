@@ -36,6 +36,11 @@ describe('highlightsToAnkiTsv', () => {
     );
   });
 
+  it('quotes fields with " (CSV-style, inner quotes doubled) and a leading #', () => {
+    const out = highlightsToAnkiTsv([hl({ text: '"To be" or not', note: '#rust tag' })]);
+    expect(out.split('\n')[3]).toBe('"#rust tag"\t"""To be"" or not"\tru-wikipedia-org takenotes');
+  });
+
   it('replaces tabs and newlines with spaces', () => {
     const out = highlightsToAnkiTsv([hl({ text: 'a\tb\nc\r\nd', note: 'n\t1\n2' })]);
     expect(out.split('\n')[3]).toBe('n 1 2\ta b c d\tru-wikipedia-org takenotes');

@@ -1,4 +1,9 @@
 import type { Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 export const strings = {
   ru: {
@@ -63,6 +68,11 @@ export const strings = {
     noTab: 'No page given: open the crawler from the extension menu on the page you want.',
     pickHint: 'Click the menu on the page (Esc to cancel).',
   },
+  az: az.crawl,
+  de: de.crawl,
+  fr: fr.crawl,
+  ja: ja.crawl,
+  zh: zh.crawl,
 } satisfies Dict<
   | 'contents' | 'source' | 'accessed' | 'pageTitle' | 'copyright' | 'bookTitle' | 'chapters' | 'selected'
   | 'selectAll' | 'selectNone' | 'pickManual' | 'detecting' | 'nothingFound' | 'download' | 'stop'

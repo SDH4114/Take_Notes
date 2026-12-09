@@ -150,6 +150,11 @@ describe('book export', () => {
     const md = bookToFolderFiles(book, noFm, 'en');
     expect(md['index.md']).toContain('- [Intro](01%20-%20Intro.md)');
   });
+  it('markdown links survive ( ) and [ ] in chapter names', () => {
+    const b = { ...book, chapters: [{ ...book.chapters[0]!, title: 'a) first [draft]' }] };
+    const md = bookToFolderFiles(b, noFm, 'en');
+    expect(md['index.md']).toContain('- [a) first \\[draft\\]](01%20-%20a%29%20first%20draft.md)');
+  });
 });
 
 
@@ -201,6 +206,22 @@ describe('highlights in exports', () => {
     expect(hl).toContain('## Note\n\n### Big');
     // links point at the real files (duplicate titles, folders)
     expect(files['board.md']).toBe('---\nkanban-plugin: basic\n---\n\n# Board: P\n\n## To read\n\n- [ ] [[Same|Same]]\n\n## Done\n\n- [ ] [[Same 2|Same]]\n- [ ] [[Ch 1/Deep|Deep]]\n');
+  });
+});
+
+describe('nested folders in the project export', () => {
+  it('subfolders become subdirectories; images climb the right number of levels; same-named folders stay apart', () => {
+    const project: Project = { id: 'p1', name: 'P', citationStyle: 'apa', createdAt: '', updatedAt: '' };
+    const wl = settings({ obsidian: { frontmatter: false, wikilinks: true } });
+    const notes = [
+      clip({ id: 'a', title: 'Borrow', order: 0, section: 'Rust/Ownership', markdown: '![i](images/a.png)' }),
+      clip({ id: 'b', title: 'Intro', order: 1, section: 'Rust' }),
+      clip({ id: 'c', title: 'Other', order: 2, section: 'Go/Ownership' }),
+    ];
+    const files = projectToFolderFiles(project, notes, wl, 'en', {});
+    expect(Object.keys(files).sort()).toEqual(['Go/Ownership/Other.md', 'Rust/Intro.md', 'Rust/Ownership/Borrow.md', 'index.md']);
+    expect(files['Rust/Ownership/Borrow.md']).toContain('](../../images/a.png)');
+    expect(files['index.md']).toContain('### Rust / Ownership\n\n- [[Rust/Ownership/Borrow|Borrow]]');
   });
 });
 

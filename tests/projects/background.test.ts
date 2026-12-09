@@ -96,6 +96,19 @@ describe('project/delete and highlights', () => {
     expect(await highlights.listByProject(p.id)).toEqual([]);
     expect((await highlights.listByProject(null)).map((h) => [h.id, h.projectId])).toEqual([['h1', null]]);
   });
+
+  it('moving a url-less note to another project takes its highlights along; web-page highlights stay', async () => {
+    const p = (await call('project/create', { name: 'B' })) as { id: string };
+    const note = mkClip('n1', null, 0, { source: { url: '', title: 'n1', authors: [], accessed: '' } });
+    await clips.put(note);
+    const src = { url: '', title: 'n1', authors: [], accessed: '' };
+    const anchor = { exact: 'x', prefix: '', suffix: '' };
+    await highlights.put({ id: 'hn', url: 'takenotes-note:n1', color: '#ffeb3b', anchor, text: 'x', source: src, projectId: null, createdAt: '', updatedAt: '' });
+    await highlights.put({ id: 'hw', url: 'https://e.com/other', color: '#ffeb3b', anchor, text: 'x', source: src, projectId: null, createdAt: '', updatedAt: '' });
+    await call('clip/patch', { id: 'n1', patch: { projectId: p.id } });
+    expect((await highlights.listByProject(p.id)).map((h) => h.id)).toEqual(['hn']);
+    expect((await highlights.listByProject(null)).map((h) => h.id)).toEqual(['hw']);
+  });
 });
 
 describe('clip handlers', () => {
@@ -179,6 +192,13 @@ describe('clip editing', () => {
     const cleared = (await call('clip/patch', { id: c.id, patch: { section: null } })) as Clip;
     expect('section' in cleared).toBe(false);
     expect(cleared.status).toBe('done');
+  });
+
+  it('clip/create can put the new note straight into a folder', async () => {
+    const c = (await call('clip/create', { projectId: null, title: 'N', section: 'A/B' })) as Clip;
+    expect((await clips.get(c.id))!.section).toBe('A/B');
+    const plain = (await call('clip/create', { projectId: null, title: 'M', section: '  ' })) as Clip;
+    expect('section' in (await clips.get(plain.id))!).toBe(false);
   });
 
   it('clip/create puts a board card into the requested column (no status = first column)', async () => {

@@ -93,6 +93,15 @@ function createService(baseUrl: string): TurndownService {
     replacement: (content) => `~~${content}~~`,
   });
 
+  // Same as the gfm cell rule, plus "|" escaped: a literal pipe would otherwise add a column to the row.
+  td.addRule('tn-table-cell', {
+    filter: ['th', 'td'],
+    replacement: (content, node) => {
+      const i = Array.prototype.indexOf.call(node.parentNode?.childNodes ?? [], node);
+      return `${i === 0 ? '| ' : ' '}${content.replace(/(?<!\\)\|/g, '\\|')} |`;
+    },
+  });
+
   td.addRule('tn-table-fallback', {
     filter: (node) => node.nodeName === 'TABLE' && needsHtmlTable(node as Element),
     replacement: (_c, node) => `\n\n${simpleHtmlTable(node as Element)}\n\n`,

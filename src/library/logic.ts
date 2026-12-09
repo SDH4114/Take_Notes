@@ -1,5 +1,10 @@
 // Pure helpers for the library page: search, ordering, URL state, dates.
 import { translator, uiLang, type Lang } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 import type { Clip, Highlight } from '@/src/core/types';
 import type { IconName } from '@/src/ui/icons';
 import { domainOf, INBOX } from '@/src/ui/components';
@@ -79,7 +84,10 @@ export function snippet(text: string | undefined, max: number): string {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 }
 
-const dateDict = { ru: { justNow: 'только что' }, en: { justNow: 'just now' } };
+const dateDict = {
+  ru: { justNow: 'только что' }, en: { justNow: 'just now' },
+  az: az.libraryDate, de: de.libraryDate, fr: fr.libraryDate, ja: ja.libraryDate, zh: zh.libraryDate,
+};
 const tDateLang = (lang: Lang) => translator(dateDict, lang);
 
 export function relativeDate(iso: string, now: Date = new Date(), lang: Lang = uiLang()): string {

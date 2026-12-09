@@ -1,4 +1,9 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 type K =
   | 'disabledHere' | 'disabledGlobal' | 'enabled' | 'enabledHint' | 'thisSite' | 'blockSite' | 'unblockSite'
@@ -48,6 +53,11 @@ export const dict: Dict<K> = {
     invalidSite: 'This does not look like a site address',
     alreadyBlocked: 'This site is already in the list',
   },
+  az: az.sites,
+  de: de.sites,
+  fr: fr.sites,
+  ja: ja.sites,
+  zh: zh.sites,
 };
 
 export const t = translator(dict);

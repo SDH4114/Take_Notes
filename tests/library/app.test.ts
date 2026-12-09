@@ -23,6 +23,12 @@ vi.mock('@/src/core/messages', () => ({
       case 'project/list': return [project];
       case 'highlight/listAll': return [];
       case 'clip/list': return data[payload.projectId ?? '__inbox__'] ?? [];
+      case 'clip/create': {
+        const key = payload.projectId ?? '__inbox__';
+        const c = { ...mkClip(`new${(data[key] ?? []).length}`, 'Fresh note', payload.projectId ?? null, 99), markdown: '' };
+        data[key] = [...(data[key] ?? []), c];
+        return c;
+      }
       default: return undefined;
     }
   }),
@@ -91,6 +97,10 @@ describe('library App', () => {
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true })); });
     await flush();
     expect(sent.some(([t, p]) => t === 'clip/create' && (p as { projectId: string }).projectId === 'p1')).toBe(true);
+    // the new note is selected and open, not the first note of the list
+    expect(location.search).toContain('clip=new2');
+    expect((host.querySelector('.title-input') as HTMLInputElement).value).toBe('Fresh note');
+    data.p1 = data.p1!.filter((c) => c.id !== 'new2');
     await act(() => render(null, host));
   });
 });

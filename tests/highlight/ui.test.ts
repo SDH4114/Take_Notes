@@ -65,6 +65,18 @@ describe('openPopover', () => {
     expect(o.onNote).toHaveBeenLastCalledWith('newer');
   });
 
+  it('keys typed in the note do not reach page hotkeys; Escape still closes', () => {
+    openPopover(base());
+    const pageKeys = vi.fn();
+    document.addEventListener('keydown', pageKeys);
+    const ta = shadowOf('#tn-popover-host').querySelector('textarea') as HTMLTextAreaElement;
+    for (const type of ['keydown', 'keypress', 'keyup']) ta.dispatchEvent(new KeyboardEvent(type, { key: 'k', bubbles: true, composed: true }));
+    expect(pageKeys).not.toHaveBeenCalled();
+    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect(document.querySelector('#tn-popover-host')).toBeNull();
+    document.removeEventListener('keydown', pageKeys);
+  });
+
   it('does not re-save an unchanged note on close', () => {
     const o = base();
     openPopover(o)();

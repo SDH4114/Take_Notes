@@ -126,6 +126,21 @@ describe('Crawler', () => {
     expect(s.fetched).toHaveLength(1);
   });
 
+  it('stop() during a Retry-After wait sends no retry request', async () => {
+    const s = setup(async () => resp('slow', { status: 429, headers: { 'retry-after': '30' } }));
+    s.crawler['deps'].sleep = async () => { s.crawler.stop(); };
+    const r = await s.crawler.run([entry(1), entry(2)]);
+    expect(r.state).toBe('stopped');
+    expect(s.fetched).toHaveLength(1);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('the same page reached twice (trailing slash, redirect) becomes one chapter', async () => {
+    const s = setup(async (u) => resp(html('<h1>x</h1>'), { url: u.endsWith('/2.html') ? 'https://s.io/d/1.html' : u }));
+    const r = await s.crawler.run([entry(1), entry(2), entry(3)]);
+    expect(r.pages.map((p) => p.entry.url)).toEqual([entry(1).url, entry(3).url]);
+  });
+
   it('sets <base href> from the response url so relative URLs resolve', async () => {
     const seen: string[] = [];
     const s = setup(async () => resp(html('<h1>x</h1><a href="../a.html">a</a>')));

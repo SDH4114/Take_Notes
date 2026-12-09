@@ -132,7 +132,15 @@ export function installMarkClicks(cb: (id: string, mark: HTMLElement) => void): 
   const l = (e: Event) => {
     if (!isTrustedEvent(e)) return; // page scripts must not open the note popover
     const mark = (e.target as Element | null)?.closest?.('mark.tn-hl[data-tn-id]') as HTMLElement | null;
-    if (mark?.dataset.tnId) cb(mark.dataset.tnId, mark);
+    if (!mark?.dataset.tnId) return;
+    const m = e as MouseEvent;
+    if (m.button > 0 || m.ctrlKey || m.metaKey || m.shiftKey || m.altKey) return; // modified click: the link works as usual
+    // A highlight on a link or button: open the note, don't also navigate/fire (the popover would be lost).
+    if (mark.closest('a[href], button, label, summary, [role="button"], [role="link"]')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    cb(mark.dataset.tnId, mark);
   };
   document.addEventListener('click', l, true);
   return () => document.removeEventListener('click', l, true);

@@ -3,8 +3,14 @@ import type { Highlight } from '@/src/core/types';
 
 const HEADERS = ['#separator:tab', '#html:false', '#tags column:3'];
 
-/** html:false + tab separator: tabs and line breaks must not survive inside a field. */
-const field = (s: string) => s.replace(/[\t\r\n]+/g, ' ').trim();
+/**
+ * html:false + tab separator: tabs and line breaks must not survive inside a field. Anki reads the file as CSV,
+ * so a field with `"` is quoted (inner quotes doubled), and a leading `#` too, or the row may be taken as a comment.
+ */
+const field = (s: string) => {
+  const v = s.replace(/[\t\r\n]+/g, ' ').trim();
+  return /"|^#/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+};
 
 function domainTag(url: string): string | null {
   try {
