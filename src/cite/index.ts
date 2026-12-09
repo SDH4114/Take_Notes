@@ -22,7 +22,7 @@ function metaAll(doc: Document, names: string[]): string[] {
 }
 const meta = (doc: Document, ...names: string[]) => metaAll(doc, names)[0];
 
-interface LdInfo { headline?: string; authors: string[]; published?: string; publisher?: string }
+interface LdInfo { headline?: string; authors: string[]; published?: string; publisher?: string; orgAuthor?: string }
 
 function ldNames(v: unknown): string[] {
   if (typeof v === 'string') return [clean(v)].filter(Boolean);
@@ -30,6 +30,11 @@ function ldNames(v: unknown): string[] {
   if (v && typeof v === 'object') return ldNames((v as { name?: unknown }).name);
   return [];
 }
+
+const isOrganization = (v: unknown): boolean => {
+  const t = v && typeof v === 'object' ? (v as { '@type'?: unknown })['@type'] : undefined;
+  return [t].flat().some((x) => typeof x === 'string' && /organi[sz]ation|corporation|newsmediaorganization/i.test(x));
+};
 
 function readJsonLd(doc: Document): LdInfo {
   const info: LdInfo = { authors: [] };
@@ -39,7 +44,13 @@ function readJsonLd(doc: Document): LdInfo {
     const o = node as Record<string, unknown>;
     if (typeof o.headline === 'string') info.headline ??= clean(o.headline) || undefined;
     if (typeof o.datePublished === 'string') info.published ??= o.datePublished;
-    if (o.author) info.authors.push(...ldNames(o.author));
+    if (o.author) {
+      // An Organization "author" (newspaper, site) is the publisher, not a person to cite.
+      for (const a of [o.author].flat()) {
+        if (isOrganization(a)) info.orgAuthor ??= ldNames(a)[0];
+        else info.authors.push(...ldNames(a));
+      }
+    }
     info.publisher ??= ldNames(o.publisher)[0];
     if (o['@graph']) visit(o['@graph']);
   };
@@ -57,13 +68,22 @@ function readJsonLd(doc: Document): LdInfo {
 function normalizeDate(raw: string | undefined): string | undefined {
   const s = clean(raw);
   if (!s) return undefined;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const okMonth = (m: number) => m >= 1 && m <= 12;
   const full = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s);
-  if (full) return `${full[1]}-${full[2]!.padStart(2, '0')}-${full[3]!.padStart(2, '0')}`;
+  if (full) {
+    const [y, m, d] = [full[1]!, Number(full[2]), Number(full[3])];
+    // An impossible month or day means the parts are not what we think: keep only the year.
+    return okMonth(m) && d >= 1 && d <= 31 ? `${y}-${p2(m)}-${p2(d)}` : y;
+  }
   const ym = /^(\d{4})[-/.](\d{1,2})$/.exec(s);
-  if (ym) return `${ym[1]}-${ym[2]!.padStart(2, '0')}`;
+  if (ym) return okMonth(Number(ym[2])) ? `${ym[1]}-${p2(Number(ym[2]))}` : ym[1];
   if (/^\d{4}$/.test(s)) return s;
   const t = Date.parse(s);
-  return Number.isNaN(t) ? undefined : new Date(t).toISOString().slice(0, 10);
+  if (Number.isNaN(t)) return undefined;
+  // Free-form dates ("March 5, 2024") parse as local midnight: read the local day, not the UTC one.
+  const d = new Date(t);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 }
 
 const KNOWN_SITE_SUFFIX = /^(википедия|wikipedia|wikipédia|wikipedia, the free encyclopedia|википедия — свободная энциклопедия)$/i;
@@ -74,7 +94,7 @@ function titleSuffix(title: string): string | undefined {
 }
 
 /** Collective/organizational "authors" that must not appear as a person in citations. */
-const NON_AUTHOR = /^(contributors to wikimedia projects|участники проектов викимедиа|wikipedia contributors|авторы википедии)$/i;
+const NON_AUTHOR = /^(contributors to wikimedia projects|участники проектов викимедиа|wikipedia contributors|авторы википедии|admin|administrator|webmaster|staff|editor|editorial|guest|unknown|anonymous|админ|администратор|редакция|редактор|аноним|гость)$/i;
 
 function stripSiteSuffix(title: string, siteName: string | undefined, url: string): string {
   const m = /^(.*\S)\s+(?:[—–|·-])\s+([^—–|·]+?)$/.exec(title);
@@ -95,7 +115,7 @@ export function extractSourceMeta(doc: Document, url: string): SourceMeta {
   // A known site suffix in <title> ("… — Википедия") names the site better than JSON-LD publisher (foundation).
   const suffix = docTitle ? titleSuffix(docTitle) : undefined;
   const siteName = meta(doc, 'og:site_name') ?? (suffix && KNOWN_SITE_SUFFIX.test(suffix) ? suffix : undefined) ?? ld.publisher;
-  const publisher = meta(doc, 'citation_publisher', 'publisher') ?? ld.publisher;
+  const publisher = meta(doc, 'citation_publisher', 'publisher') ?? ld.publisher ?? ld.orgAuthor;
   const strip = (t: string | undefined) => (t ? stripSiteSuffix(t, siteName, url) : undefined);
 
   const title =

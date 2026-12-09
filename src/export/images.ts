@@ -25,8 +25,8 @@ export interface LocalizeResult {
   failed: string[];
 }
 
-// ![alt](url) / ![alt](<url> "title")
-const IMAGE_RE = /(!\[[^\]]*\]\(\s*)(<[^>\s]+>|[^)\s]+)((?:\s+"[^"]*")?\s*\))/g;
+// ![alt](url) / ![alt](<url> "title"); a bare URL may hold balanced ( ) like Wikipedia's Foo_(bar).jpg
+const IMAGE_RE = /(!\[[^\]]*\]\(\s*)(<[^>\s]+>|(?:[^()\s]|\([^()\s]*\))+)((?:\s+"[^"]*")?\s*\))/g;
 const unwrap = (u: string) => (u.startsWith('<') ? u.slice(1, -1) : u);
 const isRemote = (u: string) => /^https?:\/\//i.test(u);
 

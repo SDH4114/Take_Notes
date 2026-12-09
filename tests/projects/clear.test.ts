@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/src/core/messages', async (orig) => ({ ...(await orig<typeof import('@/src/core/messages')>()), broadcast: vi.fn() }));
+import { broadcast } from '@/src/core/messages';
 import { books, clips, db, highlights, projects, settings } from '@/src/core/storage';
 import { DEFAULT_SETTINGS } from '@/src/core/types';
 import { clearAllData } from '@/src/projects/data';
@@ -19,5 +22,11 @@ describe('clearAllData', () => {
     const d = await db();
     for (const s of ['projects', 'clips', 'assets', 'highlights', 'books', 'kv'] as const) expect(await d.count(s)).toBe(0);
     expect(await settings.get()).toEqual(DEFAULT_SETTINGS);
+    expect(broadcast).toHaveBeenCalledWith('data/changed', { kind: 'project' });
+  });
+
+  it('settings.set: patches written at the same time both survive', async () => {
+    await Promise.all([settings.set({ citationStyle: 'apa' }), settings.set({ defaultProjectId: 'p9' })]);
+    expect(await settings.get()).toMatchObject({ citationStyle: 'apa', defaultProjectId: 'p9' });
   });
 });

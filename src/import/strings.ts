@@ -1,6 +1,11 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
-const dict = {
+export const dict = {
   ru: {
     import: 'Импорт',
     importFolder: 'Папка с заметками…',
@@ -43,6 +48,11 @@ const dict = {
     original: 'Original PDF',
     originalMissing: 'Original PDF not found',
   },
+  az: az.imports,
+  de: de.imports,
+  fr: fr.imports,
+  ja: ja.imports,
+  zh: zh.imports,
 } satisfies Dict<string>;
 
 export const it = translator<keyof (typeof dict)['en']>(dict);

@@ -1,6 +1,11 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
-const dict = {
+export const dict = {
   ru: {
     menuSelection: 'Сохранить выделение в TakeNotes',
     menuPage: 'Сохранить страницу в TakeNotes',
@@ -53,6 +58,11 @@ const dict = {
     noTranscript: 'No transcript found',
     chooseLang: 'Which language should the transcript be in?',
   },
+  az: az.extract,
+  de: de.extract,
+  fr: fr.extract,
+  ja: ja.extract,
+  zh: zh.extract,
 } satisfies Dict<string>;
 
 export type ExtractStringKey = keyof (typeof dict)['en'];

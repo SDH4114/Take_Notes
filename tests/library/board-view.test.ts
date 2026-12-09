@@ -54,6 +54,15 @@ describe('BoardView', () => {
     expect(ids).toEqual(['a', 'b']); // done column was empty: Notes order is kept
   });
 
+  it('Enter opens a focused card, but Enter on its checkbox does not open it', async () => {
+    const { host, onOpen } = await mount([clip('a', 0)]);
+    const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+    await act(() => { host.querySelector('.board-card .todo-check')!.dispatchEvent(enter()); });
+    expect(onOpen).not.toHaveBeenCalled();
+    await act(() => { host.querySelector('.board-card')!.dispatchEvent(enter()); });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('unchecking a done card moves it back to the first column', async () => {
     const { host, onMove } = await mount([clip('a', 0, 'done')]);
     const check = host.querySelector('.todo-check') as HTMLElement;

@@ -1,6 +1,12 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 type K =
+  | 'language' | 'languageText' | 'language_auto'
   | 'inbox' | 'newProject' | 'projectName' | 'create' | 'cancel' | 'save' | 'delete' | 'rename' | 'confirm'
   | 'export' | 'exportMd' | 'exportMdHint' | 'exportZip' | 'exportZipHint' | 'exportPdf' | 'exportPdfHint'
   | 'exportFolder' | 'exportFolderHint' | 'exportAnki' | 'exportAnkiHint' | 'exportHlMd' | 'exportHlMdHint'
@@ -26,6 +32,7 @@ export const uiStrings: Dict<K> = {
     exportBoardMd: 'Доска — Markdown (.md)', exportBoardMdHint: 'Колонки и карточки; формат плагина Obsidian Kanban',
     exportBoardPdfHint: 'Колонки рядом, альбомный лист',
     exporting: 'Готовлю файл…', exported: 'Готово', project: 'Проект', openLibrary: 'Открыть библиотеку', close: 'Закрыть',
+    language: 'Язык', languageText: 'Язык интерфейса и экспортируемых файлов.', language_auto: 'Как в браузере',
   },
   en: {
     inbox: 'Inbox', newProject: 'New project', projectName: 'Project name', create: 'Create', cancel: 'Cancel',
@@ -46,7 +53,13 @@ export const uiStrings: Dict<K> = {
     exportBoardMd: 'Board: Markdown (.md)', exportBoardMdHint: 'Columns and cards; Obsidian Kanban plugin format',
     exportBoardPdfHint: 'Columns side by side, landscape',
     exporting: 'Preparing file…', exported: 'Done', project: 'Project', openLibrary: 'Open library', close: 'Close',
+    language: 'Language', languageText: 'Language of the interface and of exported files.', language_auto: 'Same as browser',
   },
+  az: az.ui,
+  de: de.ui,
+  fr: fr.ui,
+  ja: ja.ui,
+  zh: zh.ui,
 };
 
 export const ut = translator(uiStrings);

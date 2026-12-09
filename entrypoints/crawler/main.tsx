@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import '@/src/ui/base.css';
+import { initPageLang } from '@/src/core/lang';
 import { initTheme } from '@/src/ui/theme';
 import './style.css';
 import { onBroadcast, send, sendToTab } from '@/src/core/messages';
@@ -15,6 +16,7 @@ import { ExportMenu, IconButton, UiProvider, errText, useUi } from '@/src/ui/com
 import { Icon, Logo } from '@/src/ui/icons';
 
 initTheme();
+initPageLang();
 
 const t = translator(strings);
 type BookInfo = Omit<Book, 'chapters'>;

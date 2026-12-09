@@ -1,16 +1,20 @@
-// Library workspace: nav | list | detail. All data comes through messages; broadcasts refresh it live.
+// Library workspace: nav | list | editor groups. Panes resize and collapse, notes open in tabs, two groups side by
+// side (split view). All data comes through messages; broadcasts refresh it live. Layout lives in localStorage.
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { onBroadcast, send } from '@/src/core/messages';
 import { books as bookStore, folders as folderStore } from '@/src/core/storage';
-import { folderList, folderName, renameFolder as renameInList } from './folders';
+import {
+  baseName, deleteFolder as deleteInList, folderList, isWithin, joinPath, moveFolder as moveInList, parentPath, renameFolder as renameInList,
+  samePath, segmentName, type FolderEdit,
+} from './folders';
 import type { Clip, Highlight, Project } from '@/src/core/types';
-import { Empty, errText, ExportMenu, IconButton, useUi } from '@/src/ui/components';
-import { Icon } from '@/src/ui/icons';
+import { Empty, errText, ExportMenu, IconButton, INBOX, useUi } from '@/src/ui/components';
+import { Icon, type IconName } from '@/src/ui/icons';
 import { ut } from '@/src/ui/strings';
 import { ClipPane } from './ClipPane';
-import { BookList, ClipList, HighlightList, type BookSummary } from './Lists';
+import { BookList, ClipList, DRAG_CLIP, HighlightList, type BookSummary } from './Lists';
 import {
   buildParams, filterClips, filterHighlights, isWideView, parseParams, type LibraryState, type LibraryView,
 } from './logic';
@@ -22,12 +26,32 @@ import { highlightsForClip } from '@/src/highlight/apply';
 import { clipHighlightUrl } from '@/src/core/util';
 import { BookReader, HighlightPane } from './Panes';
 import { lt } from './strings';
+import {
+  activeOf, clampLayout, closeTab, DEFAULT_LAYOUT, LIST_MAX, LIST_MIN, moveTab, NAV_MAX, NAV_MIN, openRight, openTab,
+  parseLayout, parseWorkspace, pruneTabs, reorderTab, SPLIT_MAX, SPLIT_MIN, togglePin, type PaneLayout, type Workspace,
+} from './workspace';
+import { Splitter } from './Splitter';
+import { DRAG_TAB, TabBar } from './TabBar';
+import { QuickSwitcher, type Command } from './QuickSwitcher';
 
 type ClipMap = Map<string | null, Clip[]>;
+type OpenOpts = { newTab?: boolean; split?: boolean };
 
 const isEditable = (t: EventTarget | null): boolean => {
   const el = t as HTMLElement | null;
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+};
+
+/** localStorage, ignoring failures (private mode, quota): the layout is a convenience, never data. */
+const store = {
+  get: (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+};
+const parseCollapsed = (raw: string | null): Record<string, string[]> => {
+  try {
+    const v = JSON.parse(raw ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => Array.isArray(x)).map(([k, x]) => [k, (x as unknown[]).filter((s): s is string => typeof s === 'string')]));
+  } catch { return {}; }
 };
 
 export function App() {
@@ -41,12 +65,29 @@ export function App() {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [freshId, setFreshId] = useState<string | undefined>();
   const [editingTitle, setEditingTitle] = useState(false);
   /** Highlight to reveal inside the note that is opened next. */
   const [focusHl, setFocusHl] = useState<{ clip: string; id: string } | undefined>();
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // ---- layout state (tabs, pane sizes, collapsed folders)
+  const [ws, setWs] = useState<Workspace>(() => parseWorkspace(store.get('tn.workspace')));
+  const wsRef = useRef(ws);
+  wsRef.current = ws;
+  const [layout, setLayoutRaw] = useState<PaneLayout>(() => parseLayout(store.get('tn.layout')));
+  const setLayout = (f: (l: PaneLayout) => PaneLayout) => setLayoutRaw((l) => clampLayout(f(l)));
+  const [collapsedMap, setCollapsedMap] = useState(() => parseCollapsed(store.get('tn.collapsed')));
+  const [switcher, setSwitcher] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  /** The user closed every tab: don't reopen a note by itself until they pick one. */
+  const closedAll = useRef(false);
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => store.set('tn.workspace', ws), [ws]);
+  useEffect(() => store.set('tn.layout', layout), [layout]);
+  useEffect(() => store.set('tn.collapsed', collapsedMap), [collapsedMap]);
 
   useEffect(() => { setFocusHl((f) => (f && f.clip !== nav.clip ? undefined : f)); }, [nav.clip]);
   const go = useCallback((patch: Partial<LibraryState>) => setNav((n) => ({ ...n, ...patch })), []);
@@ -73,8 +114,10 @@ export function App() {
       if (navRef.current.project && !projs.some((x) => x.id === navRef.current.project)) {
         setNav((n) => ({ ...n, project: null, clip: undefined }));
       }
+      setLoadError(null);
       setLoaded(true);
     } catch (e) {
+      if (mine === seq.current) setLoadError(errText(e));
       ui.toast(errText(e), true);
     }
   }, [ui]);
@@ -100,33 +143,81 @@ export function App() {
 
   // ---- derived
   const clips = clipMap.get(nav.project) ?? [];
-  const projectFolders = useMemo(() => folderList(storedFolders.get(nav.project) ?? [], clips), [storedFolders, clips, nav.project]);
+  const allClips = useMemo(() => [...clipMap.values()].flat(), [clipMap]);
+  const clipById = useMemo(() => new Map(allClips.map((c) => [c.id, c])), [allClips]);
+  const foldersOf = useCallback((projectId: string | null) =>
+    folderList(storedFolders.get(projectId) ?? [], clipMap.get(projectId) ?? []), [storedFolders, clipMap]);
+  const projectFolders = useMemo(() => foldersOf(nav.project), [foldersOf, nav.project]);
   const projectHighlights = useMemo(() => highlights.filter((h) => h.projectId === nav.project), [highlights, nav.project]);
   const clipCounts = useMemo(() => new Map([...clipMap].map(([k, v]) => [k, v.length])), [clipMap]);
   const shownClips = useMemo(() => filterClips(clips, query), [clips, query]);
   const shownHl = useMemo(() => filterHighlights(projectHighlights, query), [projectHighlights, query]);
-  const projectName = nav.project === null ? ut('inbox') : (projects.find((x) => x.id === nav.project)?.name ?? '');
+  const projectName = (id: string | null) => (id === null ? ut('inbox') : (projects.find((x) => x.id === id)?.name ?? ''));
   const project = projects.find((x) => x.id === nav.project);
+  const ckey = nav.project ?? INBOX;
+  const collapsed = useMemo(() => new Set((collapsedMap[ckey] ?? []).map((s) => s.toLowerCase())), [collapsedMap, ckey]);
 
-  // Always have something selected when the list is not empty.
+  // Tabs of deleted notes go away.
+  useEffect(() => { if (loaded) setWs((w) => pruneTabs(w, new Set(clipById.keys()))); }, [loaded, clipById]);
+
+  // A note selected by URL / auto-select / another page shows in the focused tab group.
+  useEffect(() => {
+    if (nav.view !== 'clips' || !nav.clip || !clipById.has(nav.clip)) return;
+    setWs((w) => (activeOf(w) === nav.clip ? w : openTab(w, nav.clip!)));
+  }, [nav.view, nav.clip, clipById]);
+
+  // Always have something selected when the list is not empty (notes: the focused tab first).
   useEffect(() => {
     if (!loaded || isWideView(nav.view)) return;
-    const ids = nav.view === 'clips' ? clips.map((c) => c.id) : nav.view === 'highlights' ? projectHighlights.map((h) => h.id) : books.map((b) => b.id);
+    if (nav.view === 'clips') {
+      if (nav.clip && clipById.has(nav.clip)) return;
+      const tab = activeOf(wsRef.current);
+      const next = tab && clipById.has(tab) ? tab : closedAll.current ? undefined : clips[0]?.id;
+      if (next !== nav.clip) go({ clip: next });
+      return;
+    }
+    const ids = nav.view === 'highlights' ? projectHighlights.map((h) => h.id) : books.map((b) => b.id);
     if (nav.clip && ids.includes(nav.clip)) return;
     const first = ids[0];
     if (first !== nav.clip) go({ clip: first });
-  }, [loaded, nav.view, nav.clip, clips, projectHighlights, books, go]);
+  }, [loaded, nav.view, nav.clip, clips, clipById, projectHighlights, books, go]);
 
   // ---- actions
   const run = async (fn: () => Promise<unknown>) => {
     try { await fn(); } catch (e) { ui.toast(errText(e), true); }
   };
 
-  const newNote = () => run(async () => {
+  const toggleFolder = (path: string, open?: boolean) => setCollapsedMap((m) => {
+    const cur = new Set((m[ckey] ?? []).map((x) => x.toLowerCase()));
+    const k = path.toLowerCase();
+    if (open ?? cur.has(k)) cur.delete(k); else cur.add(k);
+    return { ...m, [ckey]: [...cur] };
+  });
+  /** Open a folder and all its parents in the list. */
+  const revealFolder = (projectId: string | null, path: string) => setCollapsedMap((m) => {
+    const k = projectId ?? INBOX;
+    return { ...m, [k]: (m[k] ?? []).filter((x) => !isWithin(path, x)) };
+  });
+
+  /** Show a note: in the focused tab group (replacing its tab), a new tab, or the right group. The list follows. */
+  const showNote = (id: string, opts: OpenOpts = {}) => {
+    closedAll.current = false;
+    const c = clipById.get(id);
+    setWs((w) => (opts.split ? openRight(w, id) : openTab(w, id, { newTab: opts.newTab })));
+    go({ view: 'clips', clip: id, ...(c ? { project: c.projectId } : {}) });
+  };
+
+  const newNote = (folder: string | null = null) => run(async () => {
     if (nav.view === 'books') return;
-    const c = await send('clip/create', { projectId: nav.project, title: lt('newNoteTitle'), markdown: '' });
+    const c = await send('clip/create', { projectId: nav.project, title: lt('newNoteTitle'), markdown: '', ...(folder ? { section: folder } : {}) });
     setQuery('');
     setFreshId(c.id);
+    closedAll.current = false;
+    if (folder) revealFolder(nav.project, folder);
+    // Put it in the list before selecting it: the "always select something" effect
+    // would otherwise see an unknown id and jump back to the first note.
+    setClipMap((m) => new Map(m).set(nav.project, [...(m.get(nav.project) ?? []), c]));
+    setWs((w) => openTab(w, c.id));
     go({ view: 'clips', clip: c.id });
     await load();
   });
@@ -138,7 +229,9 @@ export function App() {
     const i = list.findIndex((x) => x.id === c.id);
     const neighbour = list[i + 1] ?? list[i - 1];
     await send('clip/delete', { id: c.id });
-    if (nav.clip === c.id) go({ clip: neighbour?.id });
+    const next = closeTab(wsRef.current, c.id);
+    setWs(next);
+    if (nav.clip === c.id) go({ clip: activeOf(next) ?? neighbour?.id });
     await load();
     ui.toast(lt('clipDeleted'));
   });
@@ -164,40 +257,70 @@ export function App() {
     }
   });
 
-  // ---- folders (= clip.section) inside the current project
+  // ---- folders (= clip.section paths) inside the current project
   const saveFolders = async (list: string[]) => {
     await folderStore.set(nav.project, list);
     setStoredFolders((m) => new Map(m).set(nav.project, list));
   };
-  const newFolder = () => run(async () => {
-    const name = folderName((await ui.prompt(lt('newFolder'), { placeholder: lt('folderName'), okLabel: ut('create') })) ?? '');
+  /** Apply a folder edit: notes whose folder changes are patched, then the list is stored. */
+  const applyEdit = async (edit: FolderEdit) => {
+    for (const c of clips) {
+      const next = edit.rename(c.section ?? '');
+      if (next !== (c.section ?? '')) await send('clip/patch', { id: c.id, patch: { section: next || null } });
+    }
+    await saveFolders(edit.list);
+    await load();
+  };
+  const newFolder = (parent: string | null = null) => run(async () => {
+    const name = segmentName((await ui.prompt(parent ? lt('newSubfolder') : lt('newFolder'), { placeholder: lt('folderName'), okLabel: ut('create') })) ?? '');
     if (!name) return;
-    if (projectFolders.some((f) => f.toLowerCase() === name.toLowerCase())) return ui.toast(lt('folderExists'), true);
-    setView('clips');
-    await saveFolders([...projectFolders, name]);
+    const path = joinPath(parent, name);
+    if (projectFolders.some((f) => samePath(f, path))) return ui.toast(lt('folderExists'), true);
+    if (nav.view !== 'clips') go({ view: 'clips', clip: undefined });
+    if (parent) revealFolder(nav.project, path);
+    await saveFolders(folderList([...projectFolders, path], []));
   });
   const renameFolder = (from: string) => run(async () => {
-    const to = await ui.prompt(lt('renameFolder'), { value: from, okLabel: ut('save') });
-    if (to == null || folderName(to) === from) return;
-    const list = renameInList(projectFolders, from, to);
-    if (!list) return ui.toast(lt('folderExists'), true);
-    const name = folderName(to);
-    for (const c of clips.filter((x) => folderName(x.section).toLowerCase() === from.toLowerCase())) {
-      await send('clip/patch', { id: c.id, patch: { section: name } });
-    }
-    await saveFolders(list);
-    await load();
+    const to = await ui.prompt(lt('renameFolder'), { value: baseName(from), okLabel: ut('save') });
+    if (to == null || segmentName(to) === baseName(from)) return;
+    const edit = renameInList(projectFolders, from, to);
+    if (!edit) return ui.toast(lt('folderExists'), true);
+    await applyEdit(edit);
   });
-  const deleteFolder = (name: string) => run(async () => {
-    const inside = clips.filter((x) => folderName(x.section).toLowerCase() === name.toLowerCase());
-    if (inside.length && !(await ui.confirm(lt('deleteFolder', { name }), { message: lt('deleteFolderMsg', { n: inside.length }), okLabel: ut('delete'), danger: true }))) return;
-    for (const c of inside) await send('clip/patch', { id: c.id, patch: { section: null } });
-    await saveFolders(projectFolders.filter((f) => f !== name));
-    await load();
+  const moveFolderTo = (from: string, toParent: string | null) => run(async () => {
+    const edit = moveInList(projectFolders, from, toParent);
+    if (!edit) return ui.toast(lt('cantMoveFolder'), true);
+    if (toParent) revealFolder(nav.project, toParent);
+    await applyEdit(edit);
+    ui.toast(lt('movedToFolder', { name: toParent ? toParent.split('/').join(' / ') : projectName(nav.project) }));
+  });
+  const deleteFolder = (path: string) => run(async () => {
+    const inside = clips.filter((c) => isWithin(c.section ?? '', path) && (c.section ?? '') !== '');
+    const subs = projectFolders.filter((f) => isWithin(f, path) && !samePath(f, path));
+    let mode: 'lift' | 'all' = 'lift';
+    if (inside.length || subs.length) {
+      const choice = await ui.choose(lt('deleteFolder', { name: baseName(path) }), {
+        message: lt('deleteFolderBody', { n: inside.length, m: subs.length }),
+        choices: [
+          { value: 'all', label: lt('deleteFolderAll'), danger: true },
+          { value: 'lift', label: lt('deleteFolderLift'), primary: true },
+        ],
+      });
+      if (!choice) return;
+      mode = choice as 'lift' | 'all';
+    }
+    if (mode === 'all') {
+      for (const c of inside) {
+        await send('clip/delete', { id: c.id });
+        setWs((w) => closeTab(w, c.id));
+      }
+    }
+    await applyEdit(deleteInList(projectFolders, path, mode));
   });
   const moveToFolder = (c: Clip, folder: string | null) => run(async () => {
     await send('clip/patch', { id: c.id, patch: { section: folder } });
-    ui.toast(lt('movedToFolder', { name: folder ?? lt('noFolder') }));
+    if (folder) revealFolder(c.projectId, folder);
+    ui.toast(lt('movedToFolder', { name: folder ? folder.split('/').join(' / ') : lt('noFolder') }));
     await load();
   });
 
@@ -206,14 +329,12 @@ export function App() {
   // Saved note of a highlight's page (or the own note it was made in): same project first, then any other.
   const pageClips = useMemo(() => {
     const m = new Map<string, Clip[]>();
-    for (const list of clipMap.values()) {
-      for (const c of list) {
-        const k = clipHighlightUrl(c);
-        m.set(k, [...(m.get(k) ?? []), c]);
-      }
+    for (const c of allClips) {
+      const k = clipHighlightUrl(c);
+      m.set(k, [...(m.get(k) ?? []), c]);
     }
     return m;
-  }, [clipMap]);
+  }, [allClips]);
   const noteOf = (h: Highlight): Clip | undefined => {
     const list = pageClips.get(h.url) ?? [];
     return list.find((c) => c.projectId === h.projectId && c.kind === 'page') ?? list.find((c) => c.projectId === h.projectId)
@@ -222,11 +343,10 @@ export function App() {
   const openNote = (h: Highlight, c: Clip) => {
     setQuery('');
     setFocusHl({ clip: c.id, id: h.id });
-    go({ project: c.projectId, view: 'clips', clip: c.id });
+    showNote(c.id);
   };
 
-  const allClips = useMemo(() => [...clipMap.values()].flat(), [clipMap]);
-  const openClip = (c: Clip) => { setQuery(''); go({ project: c.projectId, view: 'clips', clip: c.id }); };
+  const openClip = (c: Clip) => { setQuery(''); showNote(c.id); };
   const openLink = (title: string) => {
     const c = resolveWikilink(title, allClips, nav.project);
     if (c) openClip(c);
@@ -300,15 +420,107 @@ export function App() {
     await load();
   });
 
-  const selectProject = (id: string | null) => { setQuery(''); setEditingTitle(false); go({ project: id, view: nav.view === 'books' ? 'clips' : nav.view, clip: undefined }); };
-  const setView = (view: LibraryView) => { if (view !== nav.view) go({ view, clip: undefined }); };
+  const selectProject = (id: string | null) => {
+    setQuery('');
+    setEditingTitle(false);
+    // Notes view: the open tab stays; other views start without a selection.
+    const view = nav.view === 'books' ? 'clips' : nav.view;
+    go({ project: id, view, ...(view === 'clips' && activeOf(wsRef.current) ? {} : { clip: undefined }) });
+  };
+  const setView = (view: LibraryView) => {
+    if (view === nav.view) return;
+    go({ view, clip: view === 'clips' ? activeOf(wsRef.current) : undefined });
+  };
 
-  // ---- global keys: Mod-N new note, "/" search
+  // ---- tabs and groups
+  const activateTab = (group: number, id: string) => {
+    setWs((w) => ({ ...w, focus: group, groups: w.groups.map((g, j) => (j === group ? { ...g, active: id } : g)) }));
+    const c = clipById.get(id);
+    go({ view: 'clips', clip: id, ...(c ? { project: c.projectId } : {}) });
+  };
+  const closeTabId = (id: string) => {
+    const next = closeTab(wsRef.current, id);
+    setWs(next);
+    const a = activeOf(next);
+    if (!a) closedAll.current = true;
+    const c = a ? clipById.get(a) : undefined;
+    go({ clip: a, ...(c ? { project: c.projectId } : {}) });
+  };
+  const closeOthers = (id: string) => {
+    let w = wsRef.current;
+    const g = w.groups.find((x) => x.tabs.includes(id));
+    for (const t of g?.tabs ?? []) if (t !== id && !g!.pinned.includes(t)) w = closeTab(w, t);
+    setWs(w);
+    activateTab(w.groups.findIndex((x) => x.tabs.includes(id)), id);
+  };
+  const splitTab = (id: string) => { setWs((w) => openRight(w, id)); go({ view: 'clips', clip: id }); };
+  const dropTab = (toGroup: number) => (id: string, fromGroup: number, index: number) => {
+    setWs((w) => (fromGroup === toGroup ? reorderTab(w, id, index) : moveTab(w, id, toGroup, index)));
+    go({ view: 'clips', clip: id });
+  };
+  const dropClip = (toGroup: number) => (id: string, index: number) => {
+    closedAll.current = false;
+    setWs((w) => {
+      const opened = openTab({ ...w, focus: toGroup }, id, { newTab: true });
+      return opened.focus === toGroup ? reorderTab(opened, id, index) : opened;
+    });
+    const c = clipById.get(id);
+    go({ view: 'clips', clip: id, ...(c ? { project: c.projectId } : {}) });
+  };
+  const focusGroup = (i: number) => {
+    if (wsRef.current.focus === i) return;
+    const id = wsRef.current.groups[i]?.active;
+    setWs((w) => ({ ...w, focus: i }));
+    if (id) { const c = clipById.get(id); go({ clip: id, ...(c ? { project: c.projectId } : {}) }); }
+  };
+
+  // Dragging a note or a tab shows the "open to the right" drop zone.
+  useEffect(() => {
+    const carries = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].some((t) => t === DRAG_CLIP || t === DRAG_TAB);
+    const start = (e: DragEvent) => { if (carries(e)) setDragging(true); };
+    const stop = () => setDragging(false);
+    document.addEventListener('dragstart', start);
+    document.addEventListener('dragend', stop);
+    document.addEventListener('drop', stop);
+    return () => { document.removeEventListener('dragstart', start); document.removeEventListener('dragend', stop); document.removeEventListener('drop', stop); };
+  }, []);
+
+  // ---- layout
+  const toggleNav = () => setLayout((l) => ({ ...l, navCollapsed: !l.navCollapsed }));
+  const toggleList = () => setLayout((l) => ({ ...l, listCollapsed: !l.listCollapsed }));
+  const focusMode = () => setLayout((l) => {
+    const on = l.navCollapsed && l.listCollapsed;
+    return { ...l, navCollapsed: !on, listCollapsed: !on };
+  });
+  const setAllFolders = (open: boolean) => setCollapsedMap((m) => ({ ...m, [ckey]: open ? [] : [...projectFolders] }));
+
+  const commands: Command[] = [
+    { id: 'new-note', label: lt('newNote'), icon: 'plus', hint: '⌘/Ctrl+N', run: () => void newNote() },
+    { id: 'new-folder', label: lt('newFolder'), icon: 'folderPlus', run: () => void newFolder() },
+    { id: 'toggle-nav', label: lt('toggleNav'), icon: 'sidebar', hint: '⌘/Ctrl+\\', run: toggleNav },
+    { id: 'toggle-list', label: lt('toggleList'), icon: 'list', run: toggleList },
+    { id: 'focus', label: lt('focusMode'), icon: 'focus', run: focusMode },
+    { id: 'split', label: lt('splitRight'), icon: 'columns', run: () => { const a = activeOf(wsRef.current); if (a) splitTab(a); } },
+    { id: 'expand', label: lt('expandAll'), icon: 'folderOpen', run: () => setAllFolders(true) },
+    { id: 'collapse', label: lt('collapseAll'), icon: 'folder', run: () => setAllFolders(false) },
+    { id: 'graph', label: lt('graph'), icon: 'graph', run: () => setView('graph') },
+    { id: 'board', label: lt('board'), icon: 'board', run: () => setView('board') },
+    { id: 'highlights', label: lt('highlights'), icon: 'highlighter', run: () => setView('highlights') },
+  ];
+
+  // ---- global keys: Mod-N new note, Mod-O quick switcher, Mod-\ sidebar, "/" search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+      const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         void newNote();
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        setSwitcher(true);
+      } else if (mod && e.code === 'Backslash') {
+        e.preventDefault();
+        if (e.shiftKey) toggleList(); else toggleNav();
       } else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target)) {
         e.preventDefault();
         searchRef.current?.focus();
@@ -320,21 +532,29 @@ export function App() {
   });
 
   // ---- render
-  const selectedClip = nav.view === 'clips' ? clips.find((c) => c.id === nav.clip) : undefined;
   const selectedHl = nav.view === 'highlights' ? projectHighlights.find((h) => h.id === nav.clip) : undefined;
   const searching = query.trim() !== '';
 
   let listBody: ComponentChildren;
   if (!loaded) {
-    listBody = <Empty icon="note" title={lt('loading')} />;
+    listBody = loadError
+      ? (
+        <Empty icon="ban" title={lt('loadFailed')} text={loadError}>
+          <button type="button" class="btn sm" onClick={() => void load()}>{lt('retry')}</button>
+        </Empty>
+      )
+      : <Empty icon="note" title={lt('loading')} />;
   } else if (nav.view === 'clips') {
     listBody = !clips.length && !projectFolders.length
       ? <Empty icon="note" title={lt('emptyClips')} text={lt('emptyClipsText')} />
-      : !shownClips.length
+      // Only a search with no hits is "nothing found": a project with empty folders still shows its tree.
+      : searching && !shownClips.length
         ? <Empty icon="search" title={lt('emptySearch')} text={lt('emptySearchText')} />
         : <ClipList clips={shownClips} projects={projects} folders={projectFolders} selected={nav.clip} canReorder={!searching}
-          hideEmptyFolders={searching} onSelect={(id) => go({ clip: id })} onMove={moveClip} onDelete={deleteClip} onReorder={reorder}
-          onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} />;
+          hideEmptyFolders={searching} onSelect={showNote} onMove={moveClip} onDelete={deleteClip} onReorder={reorder}
+          onNewNote={(f) => void newNote(f)} onNewFolder={(f) => void newFolder(f)} onRenameFolder={renameFolder}
+          onDeleteFolder={deleteFolder} onMoveFolder={moveFolderTo} onMoveToFolder={moveToFolder}
+          collapsed={collapsed} onToggle={toggleFolder} />;
   } else if (nav.view === 'highlights') {
     listBody = !projectHighlights.length
       ? <Empty icon="highlighter" title={lt('emptyHighlights')} text={lt('emptyHighlightsText')} />
@@ -349,13 +569,83 @@ export function App() {
         exportSlot={(b) => <ExportMenu subject={{ kind: 'book', id: b.id }} variant="icon" align="right" />} />;
   }
 
+
+  /** Breadcrumb of a note: project › folder › subfolder; each part reveals itself in the list. */
+  const crumbs = (c: Clip) => {
+    const parts = (c.section ?? '').split('/').map((s) => s.trim()).filter(Boolean);
+    return (
+      <nav class="crumbs" aria-label={lt('folders')}>
+        <button type="button" class="crumb" onClick={() => go({ project: c.projectId, view: 'clips' })}>
+          <Icon name={c.projectId === null ? 'inbox' : 'folder'} size={12} />{projectName(c.projectId)}
+        </button>
+        {parts.map((name, i) => {
+          const path = parts.slice(0, i + 1).join('/');
+          return (
+            <>
+              <span class="crumb-sep" aria-hidden="true">›</span>
+              <button type="button" class="crumb" onClick={() => { setQuery(''); go({ project: c.projectId, view: 'clips' }); revealFolder(c.projectId, path); }}>{name}</button>
+            </>
+          );
+        })}
+      </nav>
+    );
+  };
+
+  const group = (i: number) => {
+    const g = ws.groups[i]!;
+    const c = g.active ? clipById.get(g.active) : undefined;
+    return (
+      <section class={`tab-group ${ws.groups.length > 1 && ws.focus === i ? 'focused' : ''}`} key={`g${i}`}
+        style={ws.groups.length > 1 ? { flexBasis: `${(i === 0 ? layout.split : 1 - layout.split) * 100}%` } : undefined}
+        onMouseDownCapture={() => focusGroup(i)} onFocusCapture={() => focusGroup(i)}>
+        <TabBar group={g} index={i} focused={ws.groups.length > 1 && ws.focus === i} clipOf={(id) => clipById.get(id)}
+          onActivate={(id) => activateTab(i, id)} onClose={closeTabId} onCloseOthers={closeOthers}
+          onPin={(id) => setWs((w) => togglePin(w, id))} onSplit={splitTab} canSplit={ws.groups.length < 2 && g.tabs.length > 1}
+          onDropTab={dropTab(i)} onDropClip={dropClip(i)} />
+        {c ? (
+          <>
+            {crumbs(c)}
+            <ClipPane key={c.id} clip={c} projects={projects} fresh={c.id === freshId}
+              highlights={highlightsForClip(c, highlights)} onOpenLink={openLink}
+              folders={foldersOf(c.projectId)} onMoveToFolder={(f) => void moveToFolder(c, f)}
+              focusHighlight={focusHl?.clip === c.id ? focusHl.id : undefined}
+              onDelete={() => void deleteClip(c)} />
+          </>
+        ) : (
+          <section class="pane">
+            <Empty icon="note" title={lt('pickClip')} text={lt('pickClipText')} />
+          </section>
+        )}
+      </section>
+    );
+  };
+
   let detail: ComponentChildren;
-  if (selectedClip) {
-    detail = <ClipPane key={selectedClip.id} clip={selectedClip} projects={projects} fresh={selectedClip.id === freshId}
-      highlights={highlightsForClip(selectedClip, highlights)} onOpenLink={openLink}
-      folders={projectFolders} onMoveToFolder={(f) => void moveToFolder(selectedClip, f)}
-      focusHighlight={focusHl?.clip === selectedClip.id ? focusHl.id : undefined}
-      onDelete={() => void deleteClip(selectedClip)} />;
+  if (nav.view === 'clips') {
+    detail = (
+      <div class="groups" ref={detailRef}>
+        {group(0)}
+        {ws.groups.length > 1 && (
+          <Splitter value={layout.split} min={SPLIT_MIN} max={SPLIT_MAX} step={0.02} label={lt('splitRight')}
+            perPixel={1 / Math.max(1, detailRef.current?.clientWidth ?? 800)}
+            onChange={(v) => setLayout((l) => ({ ...l, split: v }))} onReset={() => setLayout((l) => ({ ...l, split: DEFAULT_LAYOUT.split }))} />
+        )}
+        {ws.groups.length > 1 && group(1)}
+        {dragging && ws.groups.length < 2 && (
+          <div class="split-drop" onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const tab = e.dataTransfer?.getData(DRAG_TAB);
+              const clip = e.dataTransfer?.getData(DRAG_CLIP);
+              if (tab) { const id = tab.slice(tab.indexOf(':') + 1); setWs((w) => moveTab(w, id, 1)); go({ clip: id }); }
+              else if (clip) showNote(clip, { split: true });
+            }}>
+            <Icon name="columns" size={18} />{lt('dropToSplit')}
+          </div>
+        )}
+      </div>
+    );
   } else if (selectedHl) {
     detail = <HighlightPane key={selectedHl.id} h={selectedHl} projects={projects} note={noteOf(selectedHl)} onJump={jump} onDelete={deleteHighlight}
       onMove={moveHighlight} onOpenNote={openNote} />;
@@ -364,57 +654,90 @@ export function App() {
   } else {
     detail = (
       <section class="pane">
-        <Empty icon={nav.view === 'books' ? 'book' : nav.view === 'highlights' ? 'highlighter' : 'note'}
-          title={nav.view === 'books' ? lt('pickBook') : nav.view === 'highlights' ? lt('pickHighlight') : lt('pickClip')}
-          text={nav.view === 'clips' ? lt('pickClipText') : undefined} />
+        <Empty icon={nav.view === 'books' ? 'book' : 'highlighter'} title={nav.view === 'books' ? lt('pickBook') : lt('pickHighlight')} />
       </section>
     );
   }
 
   const wide = isWideView(nav.view);
-  const tab = (v: LibraryView, label: string) => (
-    <button type="button" role="tab" aria-selected={nav.view === v} class={nav.view === v ? 'on' : ''} onClick={() => setView(v)}>{label}</button>
+  // Icon + label; the label hides in a narrow list (container query), the tooltip keeps it readable.
+  const tab = (v: LibraryView, icon: IconName, label: string, count?: number) => (
+    <button type="button" role="tab" aria-selected={nav.view === v} class={nav.view === v ? 'on' : ''} title={label} onClick={() => setView(v)}>
+      <Icon name={icon} size={15} /><span class="view-label">{label}</span>{count ? <span class="view-count">{count}</span> : null}
+    </button>
+  );
+  const navW = layout.navCollapsed ? 0 : layout.navWidth;
+  const listW = layout.listCollapsed ? 0 : layout.listWidth;
+  const columns = wide ? `auto ${navW}px 0 minmax(0, 1fr)` : `auto ${navW}px 0 ${listW}px 0 minmax(0, 1fr)`;
+  const railBtn = (icon: IconName, title: string, onClick: () => void, active?: boolean, disabled?: boolean) => (
+    <button type="button" class={`rail-btn ${active ? 'on' : ''}`} title={title} aria-label={title} aria-pressed={active} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} size={18} />
+    </button>
   );
 
   return (
-    <div class={`lib ${wide ? 'wide' : ''}`}>
-      <Nav projects={projects} counts={clipCounts} books={books} activeProject={nav.project} booksActive={nav.view === 'books'}
-        activeBook={nav.view === 'books' ? nav.clip : undefined} query={query} onQuery={setQuery} searchRef={searchRef}
-        onSelectProject={selectProject} onRename={renameProject} onDelete={deleteProject} onNewProject={newProject}
-        onImported={(id) => { setQuery(''); go({ project: id, view: 'clips', clip: undefined }); void load(); }}
-        onSelectBook={(id) => go({ view: 'books', clip: id })} onOpenBooks={() => setView('books')} />
+    <div class={`lib ${wide ? 'wide' : ''}`} style={{ gridTemplateColumns: columns }}>
+      {/* Always visible: panes can be hidden completely and come back from here. */}
+      <nav class="rail" aria-label={lt('tabs')}>
+        {railBtn('panelLeft', `${lt('toggleNav')} (⌘/Ctrl+\\)`, toggleNav, !layout.navCollapsed)}
+        {railBtn('panelList', `${lt('toggleList')} (⌘/Ctrl+⇧+\\)`, toggleList, !wide && !layout.listCollapsed, wide)}
+        <span class="rail-sep" />
+        {railBtn('command', `${lt('quickOpen')} (⌘/Ctrl+O)`, () => setSwitcher(true))}
+        {railBtn('plus', `${lt('newNote')} (⌘/Ctrl+N)`, () => void newNote())}
+        <span class="grow" />
+        {railBtn('focus', lt('focusMode'), focusMode, layout.navCollapsed && layout.listCollapsed)}
+      </nav>
+      <div class={`pane-slot ${layout.navCollapsed ? 'collapsed' : ''}`} aria-hidden={layout.navCollapsed}>
+        <Nav projects={projects} counts={clipCounts} books={books} activeProject={nav.project} booksActive={nav.view === 'books'}
+          activeBook={nav.view === 'books' ? nav.clip : undefined} query={query} onQuery={setQuery} searchRef={searchRef}
+          onSelectProject={selectProject} onRename={renameProject} onDelete={deleteProject} onNewProject={newProject}
+          onImported={(id) => { setQuery(''); go({ project: id, view: 'clips', clip: undefined }); void load(); }}
+          onSelectBook={(id) => go({ view: 'books', clip: id })} onOpenBooks={() => setView('books')} />
+      </div>
+      {layout.navCollapsed ? <span /> : (
+        <Splitter value={layout.navWidth} min={NAV_MIN} max={NAV_MAX} label={lt('toggleNav')} onCollapse={toggleNav}
+          onChange={(v) => setLayout((l) => ({ ...l, navWidth: v }))} onReset={() => setLayout((l) => ({ ...l, navWidth: DEFAULT_LAYOUT.navWidth }))} />
+      )}
 
-      <section class="list-col">
+      <section class={`list-col pane-slot ${!wide && layout.listCollapsed ? 'collapsed' : ''}`} aria-hidden={!wide && layout.listCollapsed}>
         <header class="list-head">
-          {nav.view === 'books'
-            ? <h1 class="list-title">{lt('books')}</h1>
-            : editingTitle && project
-              ? <input class="list-title-input" defaultValue={project.name} autoFocus aria-label={lt('renameProject')}
-                onBlur={(e) => {
-                  setEditingTitle(false);
-                  const name = e.currentTarget.value.trim();
-                  if (name && name !== project.name) void run(async () => { await send('project/update', { ...project, name }); await load(); });
-                }}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = project.name; e.currentTarget.blur(); } }} />
-              : <h1 class="list-title truncate" title={project ? lt('renameProject') : undefined} onDblClick={() => { if (project) setEditingTitle(true); }}>{projectName}</h1>}
-          {nav.view !== 'books' && (
-            <>
-              <div class="segmented tabs" role="tablist">
-                {tab('clips', `${lt('notes')} (${clips.length})`)}
-                {tab('highlights', `${lt('highlights')} (${projectHighlights.length})`)}
-                {tab('graph', lt('graph'))}
-                {tab('board', lt('board'))}
-              </div>
-              <div class="list-toolbar">
-                <button type="button" class="btn primary sm" onClick={() => void newNote()}><Icon name="plus" size={14} />{lt('newNote')}</button>
+          <div class="list-head-row">
+            {nav.view === 'books'
+              ? <h1 class="list-title">{lt('books')}</h1>
+              : editingTitle && project
+                ? <input class="list-title-input" defaultValue={project.name} autoFocus aria-label={lt('renameProject')}
+                  onBlur={(e) => {
+                    setEditingTitle(false);
+                    const name = e.currentTarget.value.trim();
+                    if (name && name !== project.name) void run(async () => { await send('project/update', { ...project, name }); await load(); });
+                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = project.name; e.currentTarget.blur(); } }} />
+                : <h1 class="list-title truncate" title={project ? lt('renameProject') : undefined} onDblClick={() => { if (project) setEditingTitle(true); }}>{projectName(nav.project)}</h1>}
+            {project && nav.view !== 'books' && !editingTitle && (
+              <IconButton icon="pencil" size="sm" title={lt('renameProject')} onClick={() => setEditingTitle(true)} />
+            )}
+            {nav.view !== 'books' && (
+              <span class="list-actions">
                 <IconButton icon="folderPlus" title={lt('newFolder')} onClick={() => void newFolder()} />
-                <span class="grow" />
                 {nav.view === 'board' && (
                   <ExportMenu subject={{ kind: 'board', projectId: nav.project }} label={lt('exportBoard')} placement="down" align="right" />
                 )}
                 <ExportMenu label={lt('exportProjectBtn')} subject={{ kind: 'project', projectId: nav.project }} extra={{ kind: 'highlights', projectId: nav.project }} extraFormats={['anki-tsv']}
-                  placement="down" align="right" />
+                  variant="icon" placement="down" align="right" />
+              </span>
+            )}
+          </div>
+          {nav.view !== 'books' && (
+            <>
+              <div class="view-tabs" role="tablist">
+                {tab('clips', 'note', lt('notes'), clips.length)}
+                {tab('highlights', 'highlighter', lt('highlights'), projectHighlights.length)}
+                {tab('graph', 'graph', lt('graph'))}
+                {tab('board', 'board', lt('board'))}
               </div>
+              <button type="button" class="btn primary sm new-note-btn" onClick={() => void newNote()} title={`${lt('newNote')} (⌘/Ctrl+N)`}>
+                <Icon name="plus" size={14} /><span>{lt('newNote')}</span>
+              </button>
             </>
           )}
         </header>
@@ -428,7 +751,19 @@ export function App() {
         )}
       </section>
 
-      {!wide && <main class="detail">{detail}</main>}
+      {!wide && (layout.listCollapsed ? <span /> : (
+        <Splitter value={layout.listWidth} min={LIST_MIN} max={LIST_MAX} label={lt('toggleList')} onCollapse={toggleList}
+          onChange={(v) => setLayout((l) => ({ ...l, listWidth: v }))} onReset={() => setLayout((l) => ({ ...l, listWidth: DEFAULT_LAYOUT.listWidth }))} />
+      ))}
+      {!wide && (
+        <main class="detail">
+          {detail}
+        </main>
+      )}
+      {switcher && (
+        <QuickSwitcher clips={allClips} projects={projects} commands={commands} close={() => setSwitcher(false)}
+          onOpen={(c, o) => { setQuery(''); showNote(c.id, o); }} />
+      )}
     </div>
   );
 }

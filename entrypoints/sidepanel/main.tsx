@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import '@/src/ui/base.css';
+import { initPageLang } from '@/src/core/lang';
 import { initTheme } from '@/src/ui/theme';
 import './style.css';
 import { formatBibliography } from '@/src/cite';
@@ -19,6 +20,7 @@ import { renderMarkdown } from '@/src/ui/markdown';
 import { colorHex } from '@/src/core/colors';
 
 initTheme();
+initPageLang();
 
 const KIND_ICON: Record<Clip['kind'], IconName> = { page: 'globe', selection: 'scissors', transcript: 'video', chapter: 'book' };
 
@@ -45,7 +47,7 @@ function ClipCard(p: {
         <div class="grow">
           <div class="clip-title" title={clip.title}>{clip.title}</div>
           <div class="muted small truncate">
-            {domainOf(clip.source.url)} · {relativeDate(clip.createdAt)}{clip.section ? ` · ${clip.section}` : ''}
+            {[domainOf(clip.source.url), relativeDate(clip.createdAt), clip.section].filter(Boolean).join(' · ')}
           </div>
           {clip.note && <div class="muted small snippet">{clip.note}</div>}
         </div>
@@ -76,7 +78,7 @@ function HighlightCard({ h, onOpen, onDelete }: { h: Highlight; onOpen: (h: High
       class="hl card" role="button" tabIndex={0} title={t('goToHighlight')}
       style={{ borderLeftColor: colorHex(h.color) }}
       onClick={() => onOpen(h)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(h); } }}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(h); } }}
     >
       <div class="grow">
         <div class="hl-text">{h.text}</div>

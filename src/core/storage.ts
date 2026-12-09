@@ -36,6 +36,8 @@ export function db(): Promise<IDBPDatabase<TNSchema>> {
       d.createObjectStore('kv');
     },
   });
+  // A failed open (disk error, blocked upgrade) must not stick until the background restarts: retry next time.
+  dbp.catch(() => { dbp = null; });
   return dbp;
 }
 
@@ -85,7 +87,21 @@ export const clips = {
     return all.map(untag).sort((a, b) => a.order - b.order);
   },
   async get(id: string) { const v = await (await db()).get('clips', id); return v && untag(v); },
-  async put(c: Clip) { await (await db()).put('clips', tag(c) as unknown as Clip); return c; },
+  /** A url-less note moved to another project takes its highlights along (they exist only inside it). */
+  async put(c: Clip) {
+    const d = await db();
+    const tx = d.transaction(['clips', 'highlights'], 'readwrite');
+    const old = await tx.objectStore('clips').get(c.id);
+    await tx.objectStore('clips').put(tag(c) as unknown as Clip);
+    if (old && !c.source.url && pk(old.projectId) !== pk(c.projectId)) {
+      const idx = tx.objectStore('highlights').index('byUrl');
+      for (let cur = await idx.openCursor(noteHighlightUrl(c.id)); cur; cur = await cur.continue()) {
+        await cur.update(tag({ ...untag(cur.value), projectId: c.projectId }) as unknown as Highlight);
+      }
+    }
+    await tx.done;
+    return c;
+  },
   /** Also deletes the files the note owns (Clip.assetIds: imported PDF originals). */
   async delete(id: string) {
     const d = await db();
@@ -159,19 +175,25 @@ export const folders = {
 // ---- settings
 export const settings = {
   async get(): Promise<Settings> {
-    const v = (await (await db()).get('kv', 'settings')) as Partial<Settings> | undefined;
-    const merged = { ...DEFAULT_SETTINGS, ...v, obsidian: { ...DEFAULT_SETTINGS.obsidian, ...v?.obsidian }, crawl: { ...DEFAULT_SETTINGS.crawl, ...v?.crawl } };
-    // Settings saved before palettes existed: legacy color names → hex.
-    merged.highlightPalette = normalizePalette(merged.highlightPalette);
-    merged.highlightColor = colorHex(merged.highlightColor);
-    return merged;
+    return withDefaults((await (await db()).get('kv', 'settings')) as Partial<Settings> | undefined);
   },
+  /** Read and write in one transaction: two patches at once (popup + project delete) must not lose each other. */
   async set(patch: Partial<Settings>): Promise<Settings> {
-    const next = { ...(await settings.get()), ...patch };
-    await (await db()).put('kv', next, 'settings');
+    const tx = (await db()).transaction('kv', 'readwrite');
+    const next = { ...withDefaults((await tx.store.get('settings')) as Partial<Settings> | undefined), ...patch };
+    await tx.store.put(next, 'settings');
+    await tx.done;
     return next;
   },
 };
+
+function withDefaults(v: Partial<Settings> | undefined): Settings {
+  const merged = { ...DEFAULT_SETTINGS, ...v, obsidian: { ...DEFAULT_SETTINGS.obsidian, ...v?.obsidian }, crawl: { ...DEFAULT_SETTINGS.crawl, ...v?.crawl } };
+  // Settings saved before palettes existed: legacy color names → hex.
+  merged.highlightPalette = normalizePalette(merged.highlightPalette);
+  merged.highlightColor = colorHex(merged.highlightColor);
+  return merged;
+}
 
 /** Fields of `next` that differ from `prev` (deep compare): a patch for `settings.set` that leaves the rest alone. */
 export function changedSettings(prev: Settings, next: Settings): Partial<Settings> {

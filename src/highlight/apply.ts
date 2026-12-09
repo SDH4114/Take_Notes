@@ -111,15 +111,25 @@ export function findHighlightsInMarkdown(md: string, list: readonly Highlight[])
  * Wrap the first plain-text occurrence of each highlight in ==…==. Whitespace may differ; matches crossing
  * a paragraph break, code or an existing mark are skipped. Returns the markdown and the ids not found.
  */
+/** [start, end) of link/image destinations `](…)`, autolinks `<https://…>` and bare URLs. */
+function urlSpans(md: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const re of [/\]\((?:<[^>\n]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+"[^"\n]*")?\)/g, /<https?:\/\/[^>\s]+>/g, /\bhttps?:\/\/[^\s<>()]+/g]) {
+    for (const m of md.matchAll(re)) out.push([m.index!, m.index! + m[0].length]);
+  }
+  return out;
+}
+
 export function markHighlightsInMarkdown(md: string, list: readonly Highlight[]): { markdown: string; missing: string[] } {
   let out = md;
   const missing: string[] = [];
   for (const h of list) {
     const words = h.text.trim().split(/\s+/).filter(Boolean);
     if (!words.length) { missing.push(h.id); continue; }
-    // Any whitespace between words, but at most one line break (a blank line ends the paragraph).
-    const re = new RegExp(words.map(escapeRe).join('(?:[ \\t]+\\n?[ \\t]*|\\n[ \\t]*)'), 'g');
-    const code = codeSpans(out);
+    // Any whitespace between words (NBSP too: \s split the words), but at most one line break (a blank line ends the paragraph).
+    const re = new RegExp(words.map(escapeRe).join('(?:[^\\S\\n]+\\n?[^\\S\\n]*|\\n[^\\S\\n]*)'), 'g');
+    // Link targets and bare URLs are not text: a mark there would break the link.
+    const code = [...codeSpans(out), ...urlSpans(out)];
     let hit: RegExpExecArray | null = null;
     for (let m = re.exec(out); m; m = re.exec(out)) {
       const s = m.index, e = s + m[0].length;

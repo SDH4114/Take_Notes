@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import '@/src/ui/base.css';
+import { initPageLang } from '@/src/core/lang';
 import { initTheme } from '@/src/ui/theme';
 import './popup.css';
 import { send } from '@/src/core/messages';
@@ -19,6 +20,7 @@ import { getSiteAccess, onSiteAccessChanged, setSiteAccess } from '@/src/sites/s
 import { t as st } from '@/src/sites/strings';
 
 initTheme();
+initPageLang();
 
 /** Last caption language picked in the YouTube picker (extension page localStorage, like the theme). */
 const YT_LANG_KEY = 'tn.ytLang';

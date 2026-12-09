@@ -28,7 +28,7 @@ export function IconButton(p: {
 // ---------- Menu (dropdown)
 
 export interface MenuItem {
-  label: string; hint?: string; icon?: IconName; onSelect: () => void; separatorBefore?: boolean;
+  label: string; hint?: string; icon?: IconName; onSelect: () => void; separatorBefore?: boolean; danger?: boolean;
   /** Small group caption shown above this item. */
   section?: string;
 }
@@ -51,40 +51,96 @@ export function Menu(p: {
     <span class="menu-anchor" ref={ref}>
       {p.trigger(() => setOpen((v) => !v), open)}
       {open && (
-        <div class={`menu ${p.placement ?? 'down'} ${p.align ?? 'left'}`} role="menu">
-          {p.items.map((it) => (
-            <>
-              {it.separatorBefore && <div class="menu-sep" />}
-              {it.section && <div class="menu-section" role="presentation">{it.section}</div>}
-              <button type="button" class="menu-item" role="menuitem" onClick={() => { setOpen(false); it.onSelect(); }}>
-                {it.icon && <Icon name={it.icon} />}
-                <span>{it.label}{it.hint && <span class="hint">{it.hint}</span>}</span>
-              </button>
-            </>
-          ))}
-        </div>
+        <MenuList class={`menu ${p.placement ?? 'down'} ${p.align ?? 'left'}`} items={p.items} close={() => setOpen(false)} />
       )}
     </span>
+  );
+}
+
+/** Items of a dropdown / context menu; Up/Down/Home/End move the focus between items. */
+function MenuList(p: { items: MenuItem[]; close: () => void; class: string; style?: Record<string, string> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('.menu-item') ?? [])];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]!.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(-1);
+  };
+  return (
+    <div class={p.class} style={p.style} role="menu" ref={ref} onKeyDown={onKeyDown}>
+      {p.items.map((it) => (
+        <>
+          {it.separatorBefore && <div class="menu-sep" role="separator" />}
+          {it.section && <div class="menu-section" role="presentation">{it.section}</div>}
+          <button type="button" class={`menu-item ${it.danger ? 'danger' : ''}`} role="menuitem" onClick={() => { p.close(); it.onSelect(); }}>
+            {it.icon && <Icon name={it.icon} />}
+            <span>{it.label}{it.hint && <span class="hint">{it.hint}</span>}</span>
+          </button>
+        </>
+      ))}
+    </div>
+  );
+}
+
+/** Right-click menu at the pointer, kept inside the window. Rendered by UiProvider. */
+function ContextMenu(p: { x: number; y: number; items: MenuItem[]; close: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: p.x, top: p.y });
+  useEffect(() => {
+    const el = ref.current?.firstElementChild as HTMLElement | null;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      setPos({ left: Math.max(4, Math.min(p.x, innerWidth - r.width - 4)), top: Math.max(4, Math.min(p.y, innerHeight - r.height - 4)) });
+      el.querySelector<HTMLElement>('.menu-item')?.focus();
+    }
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) p.close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') p.close(); };
+    const onBlur = () => p.close();
+    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onBlur);
+    return () => {
+      document.removeEventListener('mousedown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', onBlur);
+    };
+  }, []);
+  return (
+    <div ref={ref} class="context-menu-host">
+      <MenuList class="menu context" items={p.items} close={p.close} style={{ left: `${pos.left}px`, top: `${pos.top}px` }} />
+    </div>
   );
 }
 
 // ---------- Toasts + dialogs (one provider per page)
 
 interface Toast { id: number; text: string; error?: boolean }
+export interface Choice { value: string; label: string; danger?: boolean; primary?: boolean }
 interface DialogState {
   title: string; message?: string; input?: { value: string; placeholder?: string };
-  okLabel: string; danger?: boolean; resolve: (v: string | boolean | null) => void;
+  okLabel: string; danger?: boolean; choices?: Choice[]; resolve: (v: string | boolean | null) => void;
 }
-interface UiApi {
+export interface UiApi {
   toast(text: string, error?: boolean): void;
   prompt(title: string, opts?: { value?: string; placeholder?: string; okLabel?: string }): Promise<string | null>;
   confirm(title: string, opts?: { message?: string; okLabel?: string; danger?: boolean }): Promise<boolean>;
+  /** Several answers (plus Cancel = null), e.g. "move contents up" / "delete everything". */
+  choose(title: string, opts: { message?: string; choices: Choice[] }): Promise<string | null>;
+  /** Open a right-click menu for this event (prevents the browser menu). */
+  contextMenu(e: MouseEvent, items: MenuItem[]): void;
 }
 const UiCtx = createContext<UiApi | null>(null);
 
 export function UiProvider({ children }: { children: ComponentChildren }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[]; n: number } | null>(null);
   const seq = useRef(0);
   const toast = useCallback((text: string, error = false) => {
     const id = ++seq.current;
@@ -103,12 +159,23 @@ export function UiProvider({ children }: { children: ComponentChildren }) {
       prev?.resolve(null); // an open dialog is cancelled, its caller must not hang
       return { title, message: o.message, okLabel: o.okLabel ?? ut('confirm'), danger: o.danger, resolve: (v) => resolve(v === true) };
     })),
+    choose: (title, o) => new Promise((resolve) => setDialog((prev) => {
+      prev?.resolve(null);
+      return { title, message: o.message, okLabel: '', choices: o.choices, resolve: (v) => resolve(typeof v === 'string' ? v : null) };
+    })),
+    contextMenu: (e, items) => {
+      if (!items.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setCtx((c) => ({ x: e.clientX, y: e.clientY, items, n: (c?.n ?? 0) + 1 }));
+    },
   }), [toast]);
   return (
     <UiCtx.Provider value={api}>
       {children}
       {dialog && <Dialog state={dialog} close={(v) => { dialog.resolve(v); setDialog(null); }} />}
-      <div class="toasts">
+      {ctx && <ContextMenu key={ctx.n} x={ctx.x} y={ctx.y} items={ctx.items} close={() => setCtx(null)} />}
+      <div class="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} class={`toast ${t.error ? 'error' : ''}`}>
             {!t.error && <Icon name="check" size={14} />}{t.text}
@@ -125,6 +192,16 @@ export function useUi(): UiApi {
   return v;
 }
 
+/** Keep Tab / Shift-Tab inside the dialog. */
+function trapFocus(e: KeyboardEvent) {
+  const box = e.currentTarget as HTMLElement;
+  const els = [...box.querySelectorAll<HTMLElement>('button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])')];
+  if (!els.length) return;
+  const [first, last] = [els[0]!, els.at(-1)!];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
 function Dialog({ state, close }: { state: DialogState; close: (v: string | boolean | null) => void }) {
   const [value, setValue] = useState(state.input?.value ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -134,8 +211,12 @@ function Dialog({ state, close }: { state: DialogState; close: (v: string | bool
   };
   return (
     <div class="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(state.input ? null : false); }}>
-      <div class="dialog" role="dialog" aria-modal="true"
-        onKeyDown={(e) => { if (e.key === 'Escape') close(state.input ? null : false); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) ok(); }}>
+      <div class="dialog" role="dialog" aria-modal="true" aria-label={state.title}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') close(state.input || state.choices ? null : false);
+          if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && !state.choices) ok();
+          if (e.key === 'Tab') trapFocus(e);
+        }}>
         <h3>{state.title}</h3>
         {state.message && <p class="muted" style={{ margin: 0 }}>{state.message}</p>}
         {state.input && (
@@ -143,9 +224,16 @@ function Dialog({ state, close }: { state: DialogState; close: (v: string | bool
             onInput={(e) => setValue(e.currentTarget.value)} />
         )}
         <div class="actions">
-          <button type="button" class="btn ghost" onClick={() => close(state.input ? null : false)}>{ut('cancel')}</button>
-          <button type="button" class={`btn ${state.danger ? 'danger' : 'primary'}`} onClick={ok}
-            disabled={!!state.input && !value.trim()} autoFocus={!state.input}>{state.okLabel}</button>
+          <button type="button" class="btn ghost" onClick={() => close(state.input || state.choices ? null : false)}>{ut('cancel')}</button>
+          {state.choices
+            ? state.choices.map((c) => (
+              <button key={c.value} type="button" class={`btn ${c.danger ? 'danger' : c.primary ? 'primary' : ''}`}
+                autoFocus={c.primary} onClick={() => close(c.value)}>{c.label}</button>
+            ))
+            : (
+              <button type="button" class={`btn ${state.danger ? 'danger' : 'primary'}`} onClick={ok}
+                disabled={!!state.input && !value.trim()} autoFocus={!state.input}>{state.okLabel}</button>
+            )}
         </div>
       </div>
     </div>
@@ -283,7 +371,7 @@ export function ExportMenu(p: {
   return (
     <Menu placement={p.placement} align={p.align} items={items}
       trigger={(toggle) => p.variant === 'icon'
-        ? <IconButton icon="download" title={ut('export')} onClick={toggle} disabled={busy} />
+        ? <IconButton icon="download" title={busy ? ut('exporting') : (p.label ?? ut('export'))} onClick={toggle} disabled={busy} />
         : (
           <button type="button" class={`btn ${p.variant === 'primary' ? 'primary' : ''}`} onClick={toggle} disabled={busy}>
             <Icon name="download" size={14} />{busy ? ut('exporting') : (p.label ?? ut('export'))}<Icon name="chevronDown" size={14} />

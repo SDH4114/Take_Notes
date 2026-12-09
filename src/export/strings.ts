@@ -1,6 +1,11 @@
-import { translator, type Dict } from '@/src/core/i18n';
+import { translator, type Dict, type Lang } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
-const dict = {
+export const dict = {
   ru: {
     references: 'Список литературы',
     related: 'Связанные заметки',
@@ -61,7 +66,18 @@ const dict = {
     mathNote: 'Formulas are shown as raw TeX.',
     printMissing: 'Document to print was not found',
   },
+  az: az.exports,
+  de: de.exports,
+  fr: fr.exports,
+  ja: ja.exports,
+  zh: zh.exports,
 } satisfies Dict<string>;
 
 export type ExportKey = keyof (typeof dict)['en'];
-export const exportT = (lang?: 'ru' | 'en') => translator<ExportKey>(dict, lang);
+export const exportT = (lang?: Lang) => translator<ExportKey>(dict, lang);
+
+/** Every language's text for a label as a regex alternation (escaped, longest first): the importer reads exports made in any UI language. */
+export function exportLabels(key: ExportKey): string {
+  const all = [...new Set(Object.values(dict).map((d) => (d as Record<ExportKey, string>)[key]))];
+  return all.sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+}

@@ -128,7 +128,8 @@ export function setupYoutubeContent(): Handlers<ContentMessages> {
         html,
         markdown,
         imageUrls: [],
-        source: { url: videoUrl, title: pageTitle, authors: author ? [author] : [], siteName: 'YouTube', published, accessed: nowIso(), lang: lang || document.documentElement.lang || undefined },
+        // Only a confirmed transcript language: the page's lang is YouTube's UI language, not the video's.
+        source: { url: videoUrl, title: pageTitle, authors: author ? [author] : [], siteName: 'YouTube', published, accessed: nowIso(), lang },
       };
     },
   };

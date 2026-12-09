@@ -5,6 +5,7 @@ import {
 } from '@/src/import/parse';
 import { DEFAULT_SETTINGS, type Highlight } from '@/src/core/types';
 import { boardToMarkdown, highlightFile } from '@/src/export/document';
+import { LANGS } from '@/src/core/i18n';
 import { importColumns } from '@/src/library/board';
 import { renderMarkdown } from '@/src/ui/markdown';
 
@@ -29,7 +30,7 @@ describe('import: paths', () => {
   it('folder of a note', () => {
     expect(sectionOf('a.md')).toBe('');
     expect(sectionOf('Lectures/a.md')).toBe('Lectures');
-    expect(sectionOf('Lectures/Week 1/a.md')).toBe('Lectures / Week 1');
+    expect(sectionOf('Lectures/Week 1/a.md')).toBe('Lectures/Week 1'); // nested folders are kept
   });
   it('resolves relative image paths', () => {
     expect(resolveRelative('dir/note.md', '../images/a.png')).toBe('images/a.png');
@@ -102,6 +103,11 @@ describe('import: images', () => {
     expect(out).toBe('A ![x][img-1] B ![Pic 1][img-2] C ![y][img-1] ![r](https://e.com/r.png) ![[missing.png]] ![[Note]]\n\n'
       + '[img-1]: <data:image/png;base64,AAA>\n[img-2]: <data:image/jpeg;base64,BBB>\n');
   });
+  it('embeds <path with spaces> and numbers after the img-N labels a note already has', () => {
+    const md = 'old ![o][img-1]\n![p](<../att/Pic 1.jpg>)\n\n[img-1]: <data:image/png;base64,OLD>';
+    expect(embedImages('notes/n.md', md, lookup, url)).toBe('old ![o][img-1]\n![p][img-2]\n\n'
+      + '[img-1]: <data:image/png;base64,OLD>\n\n[img-2]: <data:image/jpeg;base64,BBB>\n');
+  });
   it('leaves notes without local images unchanged', () => {
     expect(embedImages('n.md', 'plain', lookup, url)).toBe('plain');
   });
@@ -119,7 +125,7 @@ describe('import: highlight files of our export', () => {
     projectId: null, createdAt: '2026-10-02T12:00:00.000Z', updatedAt: '',
   };
 
-  for (const lang of ['ru', 'en'] as const) {
+  for (const lang of LANGS) {
     it(`reads highlightFile() back (${lang})`, () => {
       const got = highlightFromMarkdown(highlightFile(h, DEFAULT_SETTINGS, lang, 'osnovy/vladenie'), NOW)!;
       expect(got).toEqual({

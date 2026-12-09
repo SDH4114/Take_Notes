@@ -1,4 +1,9 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 type K =
   | 'search' | 'projects' | 'books' | 'settings' | 'newNote' | 'notes' | 'highlights' | 'untitled'
@@ -17,7 +22,11 @@ type K =
   | 'hlShortNote' | 'hlShortPlaceholder' | 'hlLongNote' | 'hlLongHint'
   | 'folders' | 'newFolder' | 'folderName' | 'noFolder' | 'renameFolder' | 'deleteFolder' | 'deleteFolderMsg'
   | 'moveToFolder' | 'folderExists' | 'movedToFolder' | 'emptyFolder' | 'exportBoard' | 'exportProjectBtn'
-  | 'markDone' | 'markUndone' | 'doneColumnOn' | 'doneColumnSet' | 'collectDone';
+  | 'markDone' | 'markUndone' | 'doneColumnOn' | 'doneColumnSet' | 'collectDone'
+  | 'openNewTab' | 'openRight' | 'newNoteHere' | 'newSubfolder' | 'moveToRoot' | 'dropToRoot' | 'deleteFolderBody'
+  | 'deleteFolderLift' | 'deleteFolderAll' | 'cantMoveFolder' | 'closeTab' | 'closeOthers' | 'pinTab' | 'unpinTab'
+  | 'splitRight' | 'toggleNav' | 'toggleList' | 'focusMode' | 'quickOpen' | 'quickPlaceholder' | 'commands' | 'noResults'
+  | 'loadFailed' | 'retry' | 'resizePane' | 'dropToSplit' | 'expandAll' | 'collapseAll' | 'inFolder' | 'tabs';
 
 export const libraryStrings: Dict<K> = {
   ru: {
@@ -57,6 +66,16 @@ export const libraryStrings: Dict<K> = {
     moveToFolder: 'Переместить в папку', folderExists: 'Такая папка уже есть', movedToFolder: 'Перемещено в «{name}»',
     emptyFolder: 'Пустая папка — перетащите сюда заметку', exportBoard: 'Скачать доску', exportProjectBtn: 'Скачать проект',
     markDone: 'Выполнено', markUndone: 'Вернуть в работу',
+    openNewTab: 'Открыть в новой вкладке', openRight: 'Открыть справа', newNoteHere: 'Новая заметка здесь',
+    newSubfolder: 'Новая подпапка', moveToRoot: 'Переместить в корень проекта', dropToRoot: 'Отпустите здесь — в корень проекта',
+    deleteFolderBody: 'Внутри: заметок — {n}, подпапок — {m}. Что сделать с содержимым?',
+    deleteFolderLift: 'Перенести на уровень выше', deleteFolderAll: 'Удалить всё', cantMoveFolder: 'Сюда переместить нельзя: здесь уже есть такая папка',
+    closeTab: 'Закрыть вкладку', closeOthers: 'Закрыть остальные', pinTab: 'Закрепить', unpinTab: 'Открепить',
+    splitRight: 'Разделить экран', toggleNav: 'Показать/скрыть боковую панель', toggleList: 'Показать/скрыть список',
+    focusMode: 'Режим фокуса', quickOpen: 'Быстрый переход', quickPlaceholder: 'Название заметки или команда…',
+    commands: 'Команды', noResults: 'Ничего не найдено', loadFailed: 'Не удалось загрузить библиотеку', retry: 'Повторить',
+    resizePane: 'Перетащите, чтобы изменить ширину; двойной клик — по умолчанию', dropToSplit: 'Открыть справа',
+    expandAll: 'Развернуть все папки', collapseAll: 'Свернуть все папки', inFolder: 'в папке', tabs: 'Вкладки',
     doneColumnOn: 'Сюда попадают выполненные карточки', doneColumnSet: 'Собирать выполненные в этой колонке',
     collectDone: 'Сюда собираются выполненные карточки',
     newCard: 'Добавить карточку', addCard: 'Добавить', cardTitle: 'Название карточки',
@@ -106,6 +125,16 @@ export const libraryStrings: Dict<K> = {
     moveToFolder: 'Move to folder', folderExists: 'This folder already exists', movedToFolder: 'Moved to "{name}"',
     emptyFolder: 'Empty folder: drop a note here', exportBoard: 'Download board', exportProjectBtn: 'Download project',
     markDone: 'Mark as done', markUndone: 'Mark as not done',
+    openNewTab: 'Open in new tab', openRight: 'Open to the right', newNoteHere: 'New note here',
+    newSubfolder: 'New subfolder', moveToRoot: 'Move to project root', dropToRoot: 'Drop here: project root',
+    deleteFolderBody: 'Inside: {n} note(s), {m} subfolder(s). What should happen to them?',
+    deleteFolderLift: 'Move them up a level', deleteFolderAll: 'Delete everything', cantMoveFolder: 'Can\'t move it there: a folder with that name exists',
+    closeTab: 'Close tab', closeOthers: 'Close other tabs', pinTab: 'Pin', unpinTab: 'Unpin',
+    splitRight: 'Split right', toggleNav: 'Show/hide sidebar', toggleList: 'Show/hide list',
+    focusMode: 'Focus mode', quickOpen: 'Quick switcher', quickPlaceholder: 'Note title or command…',
+    commands: 'Commands', noResults: 'Nothing found', loadFailed: 'Could not load the library', retry: 'Retry',
+    resizePane: 'Drag to resize; double-click to reset', dropToSplit: 'Open to the right',
+    expandAll: 'Expand all folders', collapseAll: 'Collapse all folders', inFolder: 'in folder', tabs: 'Tabs',
     doneColumnOn: 'Completed cards go here', doneColumnSet: 'Collect completed cards in this column',
     collectDone: 'Collect completed cards here',
     newCard: 'Add a card', addCard: 'Add', cardTitle: 'Card title',
@@ -118,6 +147,11 @@ export const libraryStrings: Dict<K> = {
     pickBook: 'Select a book', pickChapter: 'Select a chapter', loading: 'Loading…',
     noteInHighlight: 'Highlight note', color: 'Color', bookChapters: '{n} chapters', newNoteTitle: 'New note', clipDeleted: 'Note deleted',
   },
+  az: az.library,
+  de: de.library,
+  fr: fr.library,
+  ja: ja.library,
+  zh: zh.library,
 };
 
 export const lt = translator(libraryStrings);

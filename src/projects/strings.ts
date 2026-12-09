@@ -1,4 +1,9 @@
 import { translator, type Dict } from '@/src/core/i18n';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 
 const keys = [
   'inbox', 'projects', 'newProject', 'projectName', 'create', 'rename', 'delete', 'cancel', 'save',
@@ -123,6 +128,11 @@ export const dict: Dict<StringKey> = {
     deleteAllConfirmLabel: 'Delete everything',
     justNow: 'just now', minAgo: '{n} min ago', hourAgo: '{n} h ago', yesterday: 'yesterday', daysAgo: '{n} d ago',
   },
+  az: az.projects,
+  de: de.projects,
+  fr: fr.projects,
+  ja: ja.projects,
+  zh: zh.projects,
 };
 
 export const t = translator(dict);

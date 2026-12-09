@@ -1,13 +1,13 @@
-// Middle column lists: clips (drag to reorder), highlights, books.
+// Middle column lists: clips (folder tree, drag to reorder/move), highlights, books.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Book, Clip, Highlight, Project } from '@/src/core/types';
-import { domainOf, IconButton, Menu } from '@/src/ui/components';
+import { domainOf, IconButton, Menu, useUi } from '@/src/ui/components';
 import { Icon } from '@/src/ui/icons';
 import { ut } from '@/src/ui/strings';
 import { clipIcon, moveId, relativeDate, snippet } from './logic';
 import { lt } from './strings';
-import { folderName, groupByFolder } from './folders';
+import { folderPath, folderTree, isWithin, parentPath, samePath, subtreeClips, type FolderNode } from './folders';
 import { colorHex } from '@/src/core/colors';
 import { isPageHighlightUrl } from '@/src/core/util';
 
@@ -37,50 +37,100 @@ export function ListBox(p: {
   return <div class="listbox" tabIndex={0} ref={ref} onKeyDown={onKeyDown}>{p.children}</div>;
 }
 
-// ---------- clips (grouped by folder)
+// ---------- clips (folder tree)
 
-export function ClipList(p: {
+/** dataTransfer type of a dragged note: tab bars and the split zone accept it too. */
+export const DRAG_CLIP = 'application/x-takenotes-clip';
+
+export interface ClipListProps {
   clips: Clip[]; projects: Project[]; folders: string[]; selected: string | undefined; canReorder: boolean;
-  onSelect: (id: string) => void; onMove: (c: Clip, projectId: string | null, name: string) => void;
+  /** `newTab`: Ctrl/Cmd/middle click; `split`: open to the right. */
+  onSelect: (id: string, opts?: { newTab?: boolean; split?: boolean }) => void;
+  onMove: (c: Clip, projectId: string | null, name: string) => void;
   onDelete: (c: Clip) => void;
-  /** New project order; `section` set when the dragged note lands in another folder. */
+  /** New project order; `section` set when the dragged note lands in another folder ('' = root). */
   onReorder: (ids: string[], moved?: { id: string; section: string | undefined }) => void;
-  onRenameFolder: (name: string) => void; onDeleteFolder: (name: string) => void;
-  /** Hide empty folders (e.g. while searching). */
+  onNewNote: (folder: string | null) => void;
+  onNewFolder: (parent: string | null) => void;
+  onRenameFolder: (path: string) => void; onDeleteFolder: (path: string) => void;
+  onMoveFolder: (path: string, toParent: string | null) => void;
+  onMoveToFolder: (c: Clip, folder: string | null) => void;
+  /** Collapsed folders (lower-cased paths) and the toggle. */
+  collapsed: ReadonlySet<string>; onToggle: (path: string, open?: boolean) => void;
+  /** Searching: hide folders without matches and show every folder open. */
   hideEmptyFolders?: boolean;
-}) {
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [drop, setDrop] = useState<{ id: string; where: 'before' | 'after' } | { folder: string | null } | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const groups = groupByFolder(p.clips, p.folders);
-  const visible = groups.flatMap((g) => (g.folder && collapsed.has(g.folder) ? [] : g.clips));
-  const ids = visible.map((c) => c.id);
-  const allIds = groups.flatMap((g) => g.clips.map((c) => c.id));
-  const end = () => { setDragId(null); setDrop(null); };
-  const toggle = (f: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(f)) n.delete(f); else n.add(f); return n; });
+}
 
-  const dropOnFolder = (folder: string | null) => {
-    const id = dragId;
-    end();
-    if (!id) return;
-    const card = p.clips.find((c) => c.id === id);
-    const section = folder ?? undefined;
-    if (!card || folderName(card.section) === (folder ?? '')) return;
-    // Append at the end of that folder.
-    const rest = allIds.filter((x) => x !== id);
-    const last = groups.find((g) => g.folder === folder)?.clips.filter((c) => c.id !== id).at(-1)?.id;
-    const at = last ? rest.indexOf(last) + 1 : rest.length;
-    p.onReorder([...rest.slice(0, at), id, ...rest.slice(at)], { id, section });
+type Drop = { id: string; where: 'before' | 'after' } | { folder: string | null } | null;
+
+export function ClipList(p: ClipListProps) {
+  const ui = useUi();
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragFolder, setDragFolder] = useState<string | null>(null);
+  const [drop, setDrop] = useState<Drop>(null);
+  const tree = folderTree(p.clips, p.folders);
+  const isOpen = (path: string) => p.hideEmptyFolders || !p.collapsed.has(path.toLowerCase());
+  const visibleFolder = (n: FolderNode) => !p.hideEmptyFolders || subtreeClips(n).length > 0;
+
+  // Keyboard order = render order: folders first, then the notes of that level.
+  const order: string[] = [];
+  const walk = (n: { children: FolderNode[]; clips: Clip[] }, open: boolean) => {
+    if (!open) return;
+    for (const f of n.children) if (visibleFolder(f)) walk(f, isOpen(f.path));
+    order.push(...n.clips.map((c) => c.id));
   };
+  walk(tree, true);
+  const allIds = [...p.clips].sort((a, b) => a.order - b.order).map((c) => c.id);
+
+  const end = () => { setDragId(null); setDragFolder(null); setDrop(null); };
+  const dropInto = (folder: string | null) => {
+    const [id, f] = [dragId, dragFolder];
+    end();
+    if (f) {
+      const intoItself = folder !== null && isWithin(folder, f);
+      if (!intoItself && !samePath(parentPath(f), folder)) p.onMoveFolder(f, folder);
+      return;
+    }
+    const card = id && p.clips.find((c) => c.id === id);
+    if (!card || samePath(card.section, folder)) return;
+    p.onMoveToFolder(card, folder);
+  };
+  const folderTargetProps = (folder: string | null) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!dragId && !dragFolder) return;
+      if (dragFolder && folder !== null && isWithin(folder, dragFolder)) return; // not into itself
+      e.preventDefault();
+      e.stopPropagation();
+      if (!drop || !('folder' in drop) || drop.folder !== folder) setDrop({ folder });
+    },
+    onDrop: (e: DragEvent) => { e.preventDefault(); e.stopPropagation(); dropInto(folder); },
+  });
+
+  const noteMenu = (e: MouseEvent, c: Clip) => ui.contextMenu(e, [
+    { label: lt('openNewTab'), icon: 'plus', onSelect: () => p.onSelect(c.id, { newTab: true }) },
+    { label: lt('openRight'), icon: 'columns', onSelect: () => p.onSelect(c.id, { split: true }) },
+    ...(folderPath(c.section) ? [{ label: lt('noFolder'), icon: 'note' as const, section: lt('moveToFolder'), separatorBefore: true, onSelect: () => p.onMoveToFolder(c, null) }] : []),
+    ...p.folders.filter((f) => !samePath(f, c.section)).map((f, i) => ({
+      label: f.split('/').join(' / '), icon: 'folder' as const, onSelect: () => p.onMoveToFolder(c, f),
+      ...(i === 0 && !folderPath(c.section) ? { section: lt('moveToFolder'), separatorBefore: true } : {}),
+    })),
+    { label: ut('delete'), icon: 'trash', danger: true, separatorBefore: true, onSelect: () => p.onDelete(c) },
+  ]);
 
   const item = (c: Clip) => {
     const cls = ['item', 'clip-item', c.id === p.selected && 'selected', c.id === dragId && 'dragging',
       drop && 'id' in drop && drop.id === c.id && `drop-${drop.where}`].filter(Boolean).join(' ');
     return (
-      <div key={c.id} class={cls} draggable={p.canReorder} onClick={() => p.onSelect(c.id)}
-        onDragStart={(e) => { setDragId(c.id); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id); } }}
+      <div key={c.id} class={cls} draggable
+        onClick={(e) => p.onSelect(c.id, e.ctrlKey || e.metaKey ? { newTab: true } : undefined)}
+        onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); p.onSelect(c.id, { newTab: true }); } }}
+        onContextMenu={(e) => noteMenu(e, c)}
+        onDragStart={(e) => {
+          setDragId(c.id);
+          if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.setData(DRAG_CLIP, c.id); }
+        }}
         onDragOver={(e) => {
-          if (!dragId || dragId === c.id) return;
+          if (!dragId || dragId === c.id || !p.canReorder) return;
           e.preventDefault();
           e.stopPropagation();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -93,8 +143,7 @@ export function ClipList(p: {
           if (dragId && drop && 'id' in drop) {
             const next = moveId(allIds, dragId, drop.id, drop.where);
             const dragged = p.clips.find((x) => x.id === dragId);
-            const moved = dragged && folderName(dragged.section) !== folderName(c.section)
-              ? { id: dragId, section: folderName(c.section) || undefined } : undefined;
+            const moved = dragged && !samePath(dragged.section, c.section) ? { id: dragId, section: folderPath(c.section) || undefined } : undefined;
             if (next.join() !== allIds.join() || moved) p.onReorder(next, moved);
           }
           end();
@@ -120,48 +169,76 @@ export function ClipList(p: {
     );
   };
 
-  return (
-    <ListBox ids={ids} selected={p.selected} onSelect={p.onSelect}
-      onDelete={(id) => { const c = p.clips.find((x) => x.id === id); if (c) p.onDelete(c); }}>
-      {groups.map((g) => {
-        if (g.folder === null) {
-          return (
-            <div key="__root" class={`folder-root ${drop && 'folder' in drop && drop.folder === null ? 'drop-into' : ''}`}
-              onDragOver={(e) => { if (dragId) { e.preventDefault(); setDrop({ folder: null }); } }}
-              onDrop={(e) => { e.preventDefault(); dropOnFolder(null); }}>
-              {g.clips.map(item)}
-            </div>
-          );
-        }
-        if (p.hideEmptyFolders && !g.clips.length) return null;
-        const f = g.folder;
-        const open = !collapsed.has(f);
-        return (
-          <div key={`f:${f}`} class="folder">
-            <div class={`folder-head ${drop && 'folder' in drop && drop.folder === f ? 'drop-into' : ''}`} role="button" tabIndex={0}
-              aria-expanded={open} onClick={() => toggle(f)}
-              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(f); } }}
-              onDragOver={(e) => { if (dragId) { e.preventDefault(); e.stopPropagation(); setDrop({ folder: f }); } }}
-              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); dropOnFolder(f); }}>
-              <Icon name={open ? 'chevronDown' : 'chevronRight'} size={13} />
-              <Icon name="folder" size={14} />
-              <span class="folder-name truncate">{f}</span>
-              <span class="nav-count">{g.clips.length}</span>
-              <span class="folder-actions" onClick={(e) => e.stopPropagation()}>
-                <IconButton icon="pencil" size="sm" title={lt('renameFolder')} onClick={() => p.onRenameFolder(f)} />
-                <IconButton icon="trash" size="sm" danger title={ut('delete')} onClick={() => p.onDeleteFolder(f)} />
-              </span>
-            </div>
-            {open && (
-              <div class="folder-body"
-                onDragOver={(e) => { if (dragId) { e.preventDefault(); setDrop({ folder: f }); } }}
-                onDrop={(e) => { e.preventDefault(); dropOnFolder(f); }}>
-                {g.clips.length ? g.clips.map(item) : <div class="folder-empty muted small">{lt('emptyFolder')}</div>}
-              </div>
+  const folderMenu = (e: MouseEvent, f: FolderNode) => ui.contextMenu(e, [
+    { label: lt('newNoteHere'), icon: 'plus', onSelect: () => p.onNewNote(f.path) },
+    { label: lt('newSubfolder'), icon: 'folderPlus', onSelect: () => p.onNewFolder(f.path) },
+    { label: lt('renameFolder'), icon: 'pencil', separatorBefore: true, onSelect: () => p.onRenameFolder(f.path) },
+    ...(parentPath(f.path) ? [{ label: lt('moveToRoot'), icon: 'folder' as const, onSelect: () => p.onMoveFolder(f.path, null) }] : []),
+    { label: ut('delete'), icon: 'trash', danger: true, separatorBefore: true, onSelect: () => p.onDeleteFolder(f.path) },
+  ]);
+
+  const folder = (f: FolderNode): ComponentChildren => {
+    if (!visibleFolder(f)) return null;
+    const open = isOpen(f.path);
+    const dropHere = drop && 'folder' in drop && drop.folder !== null && samePath(drop.folder, f.path);
+    const count = subtreeClips(f).length;
+    return (
+      <div key={`f:${f.path.toLowerCase()}`} class={`folder ${dragFolder && samePath(dragFolder, f.path) ? 'dragging' : ''}`}>
+        <div class={`folder-head ${dropHere ? 'drop-into' : ''}`} role="treeitem" tabIndex={0} aria-expanded={open}
+          draggable={!p.hideEmptyFolders} title={f.path.split('/').join(' / ')}
+          onClick={() => p.onToggle(f.path)}
+          onContextMenu={(e) => folderMenu(e, f)}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p.onToggle(f.path); }
+            else if (e.key === 'ArrowRight' && !open) { e.preventDefault(); p.onToggle(f.path, true); }
+            else if (e.key === 'ArrowLeft' && open) { e.preventDefault(); p.onToggle(f.path, false); }
+            else if (e.key === 'F2') { e.preventDefault(); p.onRenameFolder(f.path); }
+          }}
+          onDragStart={(e) => {
+            e.stopPropagation();
+            setDragFolder(f.path);
+            if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.path); }
+          }}
+          onDragEnd={end}
+          {...folderTargetProps(f.path)}>
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={13} />
+          <Icon name={open ? 'folderOpen' : 'folder'} size={14} />
+          <span class="folder-name truncate">{f.name}</span>
+          <span class="nav-count">{count}</span>
+          <span class="folder-actions" onClick={(e) => e.stopPropagation()}>
+            <IconButton icon="plus" size="sm" title={lt('newNoteHere')} onClick={() => p.onNewNote(f.path)} />
+            <IconButton icon="folderPlus" size="sm" title={lt('newSubfolder')} onClick={() => p.onNewFolder(f.path)} />
+            <IconButton icon="pencil" size="sm" title={lt('renameFolder')} onClick={() => p.onRenameFolder(f.path)} />
+            <IconButton icon="trash" size="sm" danger title={ut('delete')} onClick={() => p.onDeleteFolder(f.path)} />
+          </span>
+        </div>
+        {open && (
+          <div class="folder-body" role="group">
+            {f.children.map(folder)}
+            {f.clips.map(item)}
+            {!f.clips.length && !f.children.length && (
+              <div class="folder-empty muted small">{lt('emptyFolder')}</div>
             )}
           </div>
-        );
-      })}
+        )}
+      </div>
+    );
+  };
+
+  const rootDrop = drop && 'folder' in drop && drop.folder === null;
+  return (
+    <ListBox ids={order} selected={p.selected} onSelect={(id) => p.onSelect(id)}
+      onDelete={(id) => { const c = p.clips.find((x) => x.id === id); if (c) p.onDelete(c); }}>
+      <div class={`folder-root ${rootDrop ? 'drop-into' : ''}`} role="tree" {...folderTargetProps(null)}
+        onContextMenu={(e) => ui.contextMenu(e, [
+          { label: lt('newNote'), icon: 'plus', onSelect: () => p.onNewNote(null) },
+          { label: lt('newFolder'), icon: 'folderPlus', onSelect: () => p.onNewFolder(null) },
+        ])}>
+        {tree.children.map(folder)}
+        {tree.clips.map(item)}
+        {(dragId || dragFolder) && <div class="drop-root muted small">{lt('dropToRoot')}</div>}
+      </div>
     </ListBox>
   );
 }

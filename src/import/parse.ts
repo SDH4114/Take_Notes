@@ -1,6 +1,7 @@
 // Pure helpers for importing the user's own notes (Markdown folders / zips, Obsidian vaults, our own exports).
 import type { SourceMeta } from '@/src/core/types';
 import { codeSpans } from '@/src/highlight/apply';
+import { exportLabels } from '@/src/export/strings';
 
 export interface ImportFile { path: string; bytes: Uint8Array }
 
@@ -89,7 +90,9 @@ function isoDate(v: string): string | undefined {
 // ---------- note
 
 /** Our export's "Источник: [title](url) (дата обращения …)" line under the title. */
-const SOURCE_LINE = /^(?:Источник|Source): \[([^\]]*)\]\(([^)\s]+)\)(?: \((?:дата обращения|accessed)[^)]*\))?\s*$/;
+const SOURCE_LINE = new RegExp(
+  `^(?:${exportLabels('source')}): \\[([^\\]]*)\\]\\(([^)\\s]+)\\)(?: \\((?:${exportLabels('accessed')})[^)]*\\))?\\s*$`,
+);
 
 /** Inline #tags outside code (Obsidian style: letters, digits, _ - /; not pure numbers, not headings). */
 export function inlineTags(md: string): string[] {
@@ -104,10 +107,9 @@ export function inlineTags(md: string): string[] {
 
 const fileStem = (path: string) => (path.split('/').pop() ?? path).replace(/\.[^.]+$/, '');
 
-/** Folder of a path relative to the import root: "a/b/note.md" → "a / b" (we keep one level of folders). */
+/** Folder of a path relative to the import root: "a/b/note.md" → "a/b" (nested folders are kept). */
 export function sectionOf(path: string): string {
-  const dirs = path.split('/').slice(0, -1);
-  return dirs.join(' / ');
+  return path.split('/').slice(0, -1).map((d) => d.trim().replace(/\s+/g, ' ')).filter(Boolean).join('/');
 }
 
 /** One Markdown file → note fields. `accessed` = import time (used when the file has no date). */
@@ -175,9 +177,10 @@ export interface ImportedHighlight {
   noteRef?: string;
 }
 
-const FROM_NOTE = /^(?:Заметка|Note): (.+)$/;
-const SHORT_NOTE = /^## (?:Короткая заметка|Short note)\s*$/;
-const LONG_NOTE = /^## (?:Заметка|Note)\s*$/;
+// Labels in any UI language: a zip exported in German must import back the same.
+const FROM_NOTE = new RegExp(`^(?:${exportLabels('fromNote')}): (.+)$`);
+const SHORT_NOTE = new RegExp(`^## (?:${exportLabels('shortNote')})\\s*$`);
+const LONG_NOTE = new RegExp(`^## (?:${exportLabels('longNote')})\\s*$`);
 
 /** `[[path|Title]]` / `[[Title]]` → { target, label }; plain text → label only. */
 export function parseWikilink(raw: string): { target?: string; label: string } {
@@ -202,7 +205,7 @@ function unshiftHeadings(md: string, by: number): string {
   }).join('\n');
 }
 
-const QUOTES_HEADING = /^## (?:Выделения|Highlights)\s*$/;
+const QUOTES_HEADING = new RegExp(`^## (?:${exportLabels('highlights')})\\s*$`);
 
 /**
  * Body of a note file of our export → the note as it was in the Library: drops the trailing "## Выделения" section
@@ -342,7 +345,7 @@ export function boardFromMarkdown(text: string): ImportedBoard | null {
 // ---------- images
 
 /** Image references in a note: ![alt](rel/path.png "t") and Obsidian ![[file.png|300]]. */
-const MD_IMAGE = /!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g;
+const MD_IMAGE = /!\[([^\]]*)\]\((?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\)/g;
 const WIKI_IMAGE = /!\[\[([^\]|#]+?)(?:\|[^\]]*)?\]\]/g;
 
 /** Resolve "../images/a.png" relative to the note at "dir/note.md" → "images/a.png" (import-root relative). */
@@ -386,13 +389,15 @@ const isRemote = (u: string) => /^[a-z][a-z0-9+.-]*:/i.test(u);
 export function embedImages(notePath: string, md: string, lookup: ImageLookup, dataUrl: (path: string) => string | null): string {
   const defs: string[] = [];
   const idByPath = new Map<string, string>();
+  // A note imported before already has [img-N] definitions: continue after them, never reuse a label.
+  const taken = Math.max(0, ...[...md.matchAll(/^\[img-(\d+)\]:/gm)].map((m) => Number(m[1])));
   const ref = (path: string | undefined): string | null => {
     if (!path) return null;
     const known = idByPath.get(path);
     if (known) return known;
     const url = dataUrl(path);
     if (!url) return null;
-    const id = `img-${idByPath.size + 1}`;
+    const id = `img-${taken + idByPath.size + 1}`;
     idByPath.set(path, id);
     defs.push(`[${id}]: <${url}>`);
     return id;
@@ -400,7 +405,8 @@ export function embedImages(notePath: string, md: string, lookup: ImageLookup, d
   const find = (target: string) => lookup.byPath.get(resolveRelative(notePath, target))
     ?? lookup.byName.get((target.split('/').pop() ?? target).toLowerCase());
 
-  let out = md.replace(MD_IMAGE, (all, alt: string, url: string) => {
+  let out = md.replace(MD_IMAGE, (all, alt: string, angled: string | undefined, bare: string | undefined) => {
+    const url = (angled ?? bare ?? '').trim();
     if (isRemote(url)) return all;
     const id = ref(find(url));
     return id ? `![${alt}][${id}]` : all;

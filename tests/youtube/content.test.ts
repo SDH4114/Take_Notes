@@ -63,6 +63,18 @@ describe('youtube content: transcript', () => {
     expect(panel.innerHTML).not.toBe('');
   });
 
+  it('does not take the YouTube UI language as the transcript language when it is not confirmed', async () => {
+    document.documentElement.lang = 'en';
+    const panel = fakePage();
+    (document.getElementById('show') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 50));
+    panel.querySelector('#l-ru')!.remove(); // the panel offers no Russian: the language can't be confirmed
+    const r = await handlers()['content/youtubeTranscript']!({ languageCode: 'ru' }, {} as never);
+    expect(r?.markdown).toContain('Hello');
+    expect(r?.source.lang).toBeUndefined();
+    document.documentElement.lang = '';
+  });
+
   it('throws a clear error when there is no transcript at all', async () => {
     document.body.innerHTML = '<div></div>';
     await expect(handlers()['content/youtubeTranscript']!({ languageCode: 'ru' }, {} as never)).rejects.toThrow(/captions|субтитры/);

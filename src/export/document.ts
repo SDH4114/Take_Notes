@@ -38,6 +38,11 @@ const uniq = <T>(xs: T[]) => [...new Set(xs)];
 // ---------- markdown helpers
 
 /** Shift ATX headings by `by` levels (clamped to 6); fenced code blocks are left alone. */
+/** Relative path for a Markdown link target: encodeURI keeps ( ), which would end the link early. */
+const mdHref = (path: string) => encodeURI(path).replace(/\(/g, '%28').replace(/\)/g, '%29');
+/** Link text with [ ] escaped so a title can't close the label. */
+const mdLabel = (text: string) => text.replace(/[[\]]/g, '\\$&');
+
 export function shiftHeadings(md: string, by: number): string {
   if (by === 0) return md;
   let fence: string | null = null;
@@ -167,7 +172,7 @@ export function projectToMarkdown(
   // Group by section in order of first appearance; the unnamed group is rendered without a heading.
   const groups = new Map<string, Clip[]>();
   for (const c of sorted) {
-    const key = c.section?.trim() ?? '';
+    const key = folderOf(c).split('/').join(' / ');
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
 
@@ -223,7 +228,8 @@ export function clipFileNames(clips: readonly Clip[]): string[] {
   return clips.map((c) => `${uniqueName(slugifyFilename(c.title || 'note', 80), used)}.md`);
 }
 
-const folderOf = (c: Clip) => (c.section ?? '').trim().replace(/\s+/g, ' ');
+/** Canonical folder path of a note ("A/B"); same rules as src/library/folders.ts folderPath. */
+const folderOf = (c: Clip) => (c.section ?? '').split('/').map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean).join('/');
 
 /** One Markdown file per highlight: quote, source, short note, long note, link to the page's note. */
 export function highlightFile(h: Highlight, settings: Settings, lang: Lang, noteTitle?: string): string {
@@ -289,15 +295,29 @@ export interface ProjectLayout {
 /** Where each note goes in a whole-project export (shared by the Markdown and PDF archives). */
 export function projectLayout(sorted: readonly Clip[]): ProjectLayout {
   const names = clipFileNames(sorted);
-  const usedDirs = new Set<string>(['highlights', 'images']);
-  const dirOf = new Map<string, string>();
+  // Directory per folder path, built level by level; names are unique among siblings (root reserves highlights/images).
+  const usedIn = new Map<string, Set<string>>([['', new Set(['highlights', 'images'])]]);
+  const dirOf = new Map<string, string>([['', '']]);
+  const dir = (f: string): string => {
+    const key = f.toLowerCase();
+    const known = dirOf.get(key);
+    if (known !== undefined) return known;
+    const cut = f.lastIndexOf('/');
+    const parentKey = cut < 0 ? '' : f.slice(0, cut).toLowerCase();
+    const parent = dir(cut < 0 ? '' : f.slice(0, cut));
+    if (!usedIn.has(parentKey)) usedIn.set(parentKey, new Set());
+    const name = uniqueName(slugifyFilename(f.slice(cut + 1), 60), usedIn.get(parentKey)!);
+    const d = parent ? `${parent}/${name}` : name;
+    dirOf.set(key, d);
+    return d;
+  };
   const groups = new Map<string, { folder: string; clips: Clip[] }>([['', { folder: '', clips: [] }]]);
   const path = new Map<string, string>();
   sorted.forEach((c, i) => {
     const f = folderOf(c);
     const key = f.toLowerCase();
-    if (f && !dirOf.has(key)) {
-      dirOf.set(key, uniqueName(slugifyFilename(f, 60), usedDirs));
+    if (f && !groups.has(key)) {
+      dir(f);
       groups.set(key, { folder: f, clips: [] });
     }
     groups.get(key)!.clips.push(c);
@@ -325,7 +345,7 @@ export function projectToFolderFiles(
   const files: Record<string, string> = {};
   const link = (path: string, label: string) => {
     const stem = path.replace(/\.md$/, '');
-    return settings.obsidian.wikilinks ? `[[${stem}|${wikiSafe(label)}]]` : `[${label}](${encodeURI(path)})`;
+    return settings.obsidian.wikilinks ? `[[${stem}|${wikiSafe(label)}]]` : `[${mdLabel(label)}](${mdHref(path)})`;
   };
 
   const layout = projectLayout(sorted);
@@ -337,13 +357,14 @@ export function projectToFolderFiles(
   const write = (c: Clip) => {
     const path = `${layout.path.get(c.id)!}.md`;
     let md = clipToMarkdown(c, settings, lang, hls);
-    // Images live in the top-level images/ folder.
-    if (path.includes('/')) md = md.replace(/(\]\(|src=")images\//g, '$1../images/');
+    // Images live in the top-level images/ folder: one "../" per folder level.
+    const depth = path.split('/').length - 1;
+    if (depth) md = md.replace(/(\]\(|src=")images\//g, `$1${'../'.repeat(depth)}images/`);
     files[path] = md;
     return path;
   };
   for (const g of layout.groups) {
-    if (g.folder) index += `\n${heading(3, g.folder)}\n\n`;
+    if (g.folder) index += `\n${heading(3, g.folder.split('/').join(' / '))}\n\n`;
     for (const c of g.clips) index += `- ${link(write(c), c.title)}\n`;
   }
   if (sorted.length) index += '\n';
@@ -413,7 +434,7 @@ export function bookToFolderFiles(book: Book, settings: Settings, lang: Lang = u
     const stem = name.slice(0, -3);
     const link = settings.obsidian.wikilinks
       ? `[[${stem}|${wikiSafe(c.title)}]]`
-      : `[${c.title}](${encodeURI(name)})`;
+      : `[${mdLabel(c.title)}](${mdHref(name)})`;
     index += `${'  '.repeat(c.level)}- ${link}\n`;
     files[name] = `# ${c.title}\n\n${shiftHeadings(stripLeadingTitle(c.markdown, c.title), 1).trimEnd()}\n`;
   });

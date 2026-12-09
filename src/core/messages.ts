@@ -1,5 +1,10 @@
 // Typed message contract. Every request type maps to [payload, response].
 import { browser, type Browser } from 'wxt/browser';
+import * as az from '@/src/locales/az';
+import * as de from '@/src/locales/de';
+import * as fr from '@/src/locales/fr';
+import * as ja from '@/src/locales/ja';
+import * as zh from '@/src/locales/zh';
 import { translator } from './i18n';
 import type {
   Book, Clip, CrawlProgress, ExportFormat, ExtractResult, Highlight,
@@ -19,7 +24,7 @@ export interface BackgroundMessages {
   'clip/list': [{ projectId: string | null }, Clip[]];
   /** New empty/handwritten note (kind 'selection' with no page source). */
   /** `status`: kanban column of the new note (cards created on the board). */
-  'clip/create': [{ projectId: string | null; title: string; markdown?: string; status?: string }, Clip];
+  'clip/create': [{ projectId: string | null; title: string; markdown?: string; status?: string; section?: string }, Clip];
   'clip/update': [Clip, Clip];
   /** Change only these fields on the stored clip (no stale copies of text/title/tags). `null` clears a field. */
   'clip/patch': [{ id: string; patch: { projectId?: string | null; section?: string | null; status?: string | null } }, Clip];
@@ -103,6 +108,7 @@ export function send<K extends keyof BackgroundMessages>(
 const tErr = translator({
   ru: { noContent: 'На этой странице TakeNotes не работает (служебная страница браузера, магазин дополнений или просмотр PDF). Откройте обычный сайт.' },
   en: { noContent: 'TakeNotes cannot work on this page (browser page, add-ons store or PDF viewer). Open a regular website.' },
+  az: az.messages, de: de.messages, fr: fr.messages, ja: ja.messages, zh: zh.messages,
 });
 
 const NO_RECEIVER = /Receiving end does not exist|Could not establish connection/i;
@@ -171,7 +177,9 @@ export function registerHandlers<M>(handlers: Handlers<M>, opts: RegisterOptions
   browser.runtime.onMessage.addListener((msg: unknown, sender, sendResponse: (r: unknown) => void) => {
     const m = msg as Envelope;
     if (!m || m.event || typeof m.type !== 'string') return undefined;
-    const h = (handlers as Record<string, ((p: unknown, s: unknown) => unknown) | undefined>)[m.type];
+    // Own keys only: a message typed "constructor" must not run Object.prototype methods.
+    const h = Object.hasOwn(handlers as object, m.type)
+      ? (handlers as Record<string, ((p: unknown, s: unknown) => unknown) | undefined>)[m.type] : undefined;
     if (!h) return undefined;
     if (allowed && isFromWebPage(sender) && !allowed.has(m.type)) {
       sendResponse({ ok: false, error: 'Not allowed from a web page' } as Wire<unknown>);

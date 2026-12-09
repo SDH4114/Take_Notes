@@ -16,8 +16,10 @@ export function watchSiteActive(cb: (active: boolean) => void, href: () => strin
       cb(active);
     }
   };
-  void readAccess().then(emit);
-  return onSiteAccessChanged(emit);
+  // A change that arrives while the first read is still pending is newer: the late first read must not undo it.
+  let changed = false;
+  void readAccess().then((a) => { if (!changed) emit(a); });
+  return onSiteAccessChanged((a) => { changed = true; emit(a); });
 }
 
 /** Wrap content handlers so each one fails with a clear message when TakeNotes is off for this page. */

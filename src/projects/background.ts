@@ -102,12 +102,12 @@ export function setupProjectsBackground(): Handlers<BackgroundMessages> {
       if ('projectId' in patch) next.projectId = patch.projectId ?? null;
       return updateClip(next);
     }),
-    'clip/create': async ({ projectId, title, markdown = '', status }) => {
+    'clip/create': async ({ projectId, title, markdown = '', status, section }) => {
       const now = nowIso();
       const clip: Clip = {
         id: newId(), projectId, kind: 'selection', title: title.trim() || 'Untitled', html: await renderMarkdown(markdown), markdown,
         source: { url: '', title: title.trim(), authors: [], accessed: now }, tags: [], order: await clips.nextOrder(projectId),
-        assetIds: [], createdAt: now, updatedAt: now, ...(status ? { status } : {}),
+        assetIds: [], createdAt: now, updatedAt: now, ...(status ? { status } : {}), ...(section?.trim() ? { section: section.trim() } : {}),
       };
       await clips.put(clip);
       broadcast('data/changed', { kind: 'clip' });

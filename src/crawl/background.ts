@@ -118,7 +118,8 @@ export function createCrawlHandlers(deps: CrawlBackgroundDeps): {
 /** Called once from entrypoints/background.ts. Register menus/commands here; return message handlers. */
 export function setupCrawlBackground(): Handlers<BackgroundMessages> {
   return createCrawlHandlers({
-    fetchFn: (url) => fetch(url, { credentials: 'omit' }),
+    // A server that never answers must not hang the crawl forever.
+    fetchFn: (url) => fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(30_000) }),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     extract: extractArticle,
     // Chrome service worker: parse + extract in the offscreen document.

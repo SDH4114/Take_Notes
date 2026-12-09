@@ -1,9 +1,22 @@
 // Pure graph logic for the Library "Graph" view (Obsidian-like): notes linked by [[wikilinks]] and shared tags.
 import type { Clip } from '@/src/core/types';
+import { baseName, folderPath, parentPath } from './folders';
 
 /** Remove fenced code blocks and inline code: links/tags inside code are not links. */
 function stripCode(md: string): string {
-  return md.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n {0,3}\1[^\n]*|$)/gm, '').replace(/`[^`\n]+`/g, '');
+  // Line by line: a regex with /m made "$" match the end of the fence's first line, leaking the rest of the block.
+  const out: string[] = [];
+  let fence: string | null = null;
+  for (const line of md.split('\n')) {
+    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence === null) {
+      if (m) fence = m[1]!;
+      else out.push(line);
+    } else if (m && m[1]![0] === fence[0] && m[1]!.length >= fence.length && !line.trim().slice(m[1]!.length).trim()) {
+      fence = null; // closing fence: same character, at least as long, nothing after it
+    }
+  }
+  return out.join('\n').replace(/`[^`\n]+`/g, '');
 }
 
 /** Targets of `[[Title]]`, `[[Title|alias]]`, `[[Title#heading]]` (trimmed, original case). */
@@ -79,11 +92,18 @@ export function buildGraph(clips: readonly Clip[], opts: { withTags: boolean; wi
       const to = resolveWikilink(target, clips, c.projectId);
       if (to) add(c.id, to.id, 'link');
     }
-    const folder = (c.section ?? '').trim().replace(/\s+/g, ' ');
+    const folder = folderPath(c.section);
     if (opts.withFolders && folder) {
-      const id = folderNodeId(c.projectId, folder);
-      if (!nodes.has(id)) nodes.set(id, { id, kind: 'folder', label: folder, projectId: c.projectId, degree: 0 });
-      add(c.id, id, 'folder');
+      // A subfolder node is linked to its parent folder node, so nested folders form a branch.
+      let child: string | null = null;
+      for (let p: string | null = folder; p; p = parentPath(p)) {
+        const id = folderNodeId(c.projectId, p);
+        const isNew = !nodes.has(id);
+        if (isNew) nodes.set(id, { id, kind: 'folder', label: baseName(p), projectId: c.projectId, degree: 0 });
+        if (child) add(child, id, 'folder'); else add(c.id, id, 'folder');
+        if (!isNew) break; // the rest of the chain already exists
+        child = id;
+      }
     }
     if (!opts.withTags) continue;
     for (const tag of clipTags(c)) {

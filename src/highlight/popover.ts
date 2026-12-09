@@ -95,6 +95,11 @@ export function openPopover(o: PopoverOptions): () => void {
       o.onNote(ta.value);
     }
   };
+  // Shadow DOM retargets key events to the host <div>, so page hotkeys (YouTube "k", GitHub "/") would fire while
+  // typing. Escape still closes the popover: that listener runs in the document capture phase, before this one.
+  for (const type of ['keydown', 'keypress', 'keyup'] as const) {
+    ta.addEventListener(type, (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  }
   ta.addEventListener('input', (e) => {
     if (!isTrustedEvent(e)) return;
     clearTimeout(timer);

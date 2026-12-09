@@ -134,4 +134,34 @@ describe('extractSourceMeta', () => {
     expect(m.authors).toEqual([]);
     expect(m.published).toBe('2004-10-16');
   });
+
+  it('free-form dates keep their calendar day in time zones east of UTC', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Asia/Baku';
+    try {
+      const d = parse('<head><meta property="article:published_time" content="March 5, 2024"></head>');
+      expect(extractSourceMeta(d, URL_).published).toBe('2024-03-05');
+    } finally {
+      process.env.TZ = tz;
+    }
+  });
+
+  it('impossible months and days are not kept as a date', () => {
+    const at = (v: string) => extractSourceMeta(parse(`<head><meta name="citation_date" content="${v}"></head>`), URL_).published;
+    expect(at('2024-13-01')).toBe('2024');
+    expect(at('2024-02-40')).toBe('2024');
+    expect(at('2024-00')).toBe('2024');
+  });
+
+  it('JSON-LD Organization authors and generic names are not cited as people', () => {
+    const ld = JSON.stringify({
+      '@type': 'NewsArticle',
+      author: [{ '@type': 'Organization', name: 'The New York Times' }, { '@type': 'Person', name: 'Jane Roe' }],
+    });
+    const d = parse(`<head><meta name="author" content="admin"><script type="application/ld+json">${ld}</script></head>`);
+    const m = extractSourceMeta(d, URL_);
+    expect(m.authors).toEqual(['Jane Roe']);
+    expect(m.publisher).toBe('The New York Times');
+  });
 });
+
