@@ -129,6 +129,15 @@ export function App() {
     return () => { off(); clearTimeout(timer); };
   }, [load]);
 
+  // ---- while the Library is in front, changes made in the Slate app come quickly (does nothing when not connected)
+  useEffect(() => {
+    const ask = () => { if (document.visibilityState === 'visible') void send('slate/sync').catch(() => {}); };
+    ask();
+    const timer = setInterval(ask, 10_000);
+    window.addEventListener('focus', ask);
+    return () => { clearInterval(timer); window.removeEventListener('focus', ask); };
+  }, []);
+
   // ---- openLibrary() from the popup/sidebar while this tab is open: navigate without a reload
   useEffect(() => onBroadcast('library/open', ({ tabId, search }) => {
     void browser.tabs.getCurrent().then((tab) => {

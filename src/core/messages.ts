@@ -10,6 +10,7 @@ import type {
   Book, Clip, CrawlProgress, ExportFormat, ExtractResult, Highlight,
   HighlightColor, Project, TocEntry, TrackInfo,
 } from './types';
+import type { SlateState } from '@/src/slate/protocol';
 
 /** Messages handled by the background script. */
 export interface BackgroundMessages {
@@ -62,6 +63,13 @@ export interface BackgroundMessages {
   'youtube/tracks': [{ tabId?: number }, TrackInfo[]];
   /** `lang` + `kind` = the track picked in the popup; missing = automatic choice. */
   'youtube/saveTranscript': [{ tabId?: number; projectId?: string | null; lang?: string; kind?: string }, Clip | null];
+  // connection to the Slate app (owner: slate module)
+  'slate/state': [void, SlateState];
+  /** The code the app shows. */
+  'slate/pair': [{ code: string }, SlateState];
+  /** Exchange changes now, if there are any. */
+  'slate/sync': [void, SlateState];
+  'slate/unlink': [void, SlateState];
 }
 
 /** Messages handled by the content script (sent with tabs.sendMessage). */
@@ -134,7 +142,17 @@ export async function sendToTab<K extends keyof ContentMessages>(
   return unwrap(browser.tabs.sendMessage(tabId, msg));
 }
 
+type DataKind = BroadcastEvents['data/changed']['kind'];
+const ownListeners = new Set<(kind: DataKind) => void>();
+
+/** Data changed anywhere, this context included (a runtime message never comes back to its sender). */
+export function onDataChanged(cb: (kind: DataKind) => void): void {
+  ownListeners.add(cb);
+  onBroadcast('data/changed', (e) => cb(e.kind));
+}
+
 export function broadcast<K extends keyof BroadcastEvents>(type: K, payload: BroadcastEvents[K]): void {
+  if (type === 'data/changed') for (const cb of ownListeners) cb((payload as BroadcastEvents['data/changed']).kind);
   browser.runtime.sendMessage({ type, payload, event: true } satisfies Envelope).catch(() => {});
 }
 

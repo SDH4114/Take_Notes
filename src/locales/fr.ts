@@ -212,3 +212,22 @@ export const exports = {
   whatClip: 'un extrait', whatProject: 'un projet', whatBook: 'un livre', whatHighlights: 'les surlignages',
   mathNote: 'Les formules sont affichées en TeX brut.', printMissing: 'Document à imprimer introuvable',
 };
+
+export const slate = {
+  title: 'Application Slate',
+  text: 'Les projets, notes, tableaux et surlignages sont aussi conservés en simples fichiers .md sur cet ordinateur. Les modifications vont dans les deux sens. Les données ne sont envoyées qu’à l’application sur ce même ordinateur.',
+  howTo: 'Dans Slate, ouvrez « Paramètres → TakeNotes → Connecter » et saisissez le code ici.',
+  code: 'Code de Slate',
+  connect: 'Connecter',
+  connecting: 'Connexion…',
+  connected: 'Connecté',
+  syncedAt: 'Dernier échange : {time}',
+  syncNow: 'Échanger maintenant',
+  disconnect: 'Déconnecter',
+  disconnectText: 'Les notes restent ici et dans les fichiers, mais les modifications ne passent plus.',
+  err_offline: 'Slate ne répond pas. Ouvrez l’application : l’échange démarre tout seul.',
+  err_refused: 'Slate ne connaît plus ce navigateur. Déconnectez-le puis reconnectez-le.',
+  err_code: 'Le code est faux ou expiré. Prenez-en un nouveau dans Slate.',
+  err_vault: 'Aucun dossier de notes n’est ouvert dans Slate.',
+  err_failed: 'L’échange a échoué : {detail}',
+};

@@ -212,3 +212,22 @@ export const exports = {
   whatClip: 'einen Ausschnitt', whatProject: 'ein Projekt', whatBook: 'ein Buch', whatHighlights: 'Markierungen',
   mathNote: 'Formeln werden als TeX-Quelltext angezeigt.', printMissing: 'Das Dokument zum Drucken wurde nicht gefunden',
 };
+
+export const slate = {
+  title: 'Slate-App',
+  text: 'Projekte, Notizen, Boards und Markierungen liegen zusätzlich als einfache .md-Dateien auf diesem Computer. Änderungen gehen in beide Richtungen. Daten werden nur an die App auf demselben Computer gesendet.',
+  howTo: 'Öffnen Sie in Slate „Einstellungen → TakeNotes → Verbinden“ und geben Sie den Code hier ein.',
+  code: 'Code aus Slate',
+  connect: 'Verbinden',
+  connecting: 'Verbindung wird hergestellt…',
+  connected: 'Verbunden',
+  syncedAt: 'Letzter Abgleich: {time}',
+  syncNow: 'Jetzt abgleichen',
+  disconnect: 'Trennen',
+  disconnectText: 'Die Notizen bleiben hier und in den Dateien, aber Änderungen werden nicht mehr übertragen.',
+  err_offline: 'Slate antwortet nicht. Öffnen Sie die App: Der Abgleich startet von selbst.',
+  err_refused: 'Slate kennt diesen Browser nicht mehr. Trennen und verbinden Sie ihn neu.',
+  err_code: 'Der Code ist falsch oder abgelaufen. Holen Sie sich in Slate einen neuen.',
+  err_vault: 'In Slate ist kein Notizordner geöffnet.',
+  err_failed: 'Abgleich fehlgeschlagen: {detail}',
+};

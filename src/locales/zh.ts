@@ -212,3 +212,22 @@ export const exports = {
   whatClip: '摘录', whatProject: '项目', whatBook: '书籍', whatHighlights: '高亮',
   mathNote: '公式以原始 TeX 显示。', printMissing: '未找到要打印的文档',
 };
+
+export const slate = {
+  title: 'Slate 应用',
+  text: '项目、笔记、看板和高亮也会以普通 .md 文件的形式保存在这台电脑上。更改会双向同步。数据只发送给同一台电脑上的应用。',
+  howTo: '在 Slate 中打开“设置 → TakeNotes → 连接”，然后在此输入代码。',
+  code: '来自 Slate 的代码',
+  connect: '连接',
+  connecting: '正在连接…',
+  connected: '已连接',
+  syncedAt: '上次同步：{time}',
+  syncNow: '立即同步',
+  disconnect: '断开连接',
+  disconnectText: '笔记会保留在此处和文件中，但更改将不再同步。',
+  err_offline: 'Slate 没有响应。打开该应用后会自动开始同步。',
+  err_refused: 'Slate 不再识别此浏览器。请断开后重新连接。',
+  err_code: '代码错误或已过期。请在 Slate 中获取新代码。',
+  err_vault: 'Slate 中没有打开笔记文件夹。',
+  err_failed: '同步失败：{detail}',
+};

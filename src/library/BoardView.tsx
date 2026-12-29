@@ -1,5 +1,6 @@
 // Kanban board of a project: notes as cards in columns (drag between/within columns), columns editable.
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { broadcast, onBroadcast } from '@/src/core/messages';
 import { boards } from '@/src/core/storage';
 import type { BoardColumn, Clip, Highlight } from '@/src/core/types';
 import { clipHighlightUrl, newId } from '@/src/core/util';
@@ -52,13 +53,16 @@ export function BoardView(p: {
   useEffect(() => {
     let alive = true;
     setColumns(fallback);
-    boards.get(p.projectId).then((c) => { if (alive && c) setColumns(c); }, (e) => ui.toast(errText(e), true));
-    return () => { alive = false; };
+    const load = () => boards.get(p.projectId).then((c) => { if (alive && c) setColumns(c); }, (e) => ui.toast(errText(e), true));
+    void load();
+    // Columns may also change in the Slate app.
+    const off = onBroadcast('data/changed', (e) => { if (e.kind === 'project') void load(); });
+    return () => { alive = false; off(); };
   }, [p.projectId]);
 
   const saveColumns = async (next: BoardColumn[]) => {
     setColumns(next);
-    try { await boards.set(p.projectId, next); } catch (e) { ui.toast(errText(e), true); }
+    try { await boards.set(p.projectId, next); broadcast('data/changed', { kind: 'project' }); } catch (e) { ui.toast(errText(e), true); }
   };
 
   const groups = useMemo(() => groupByColumn(p.clips, columns), [p.clips, columns]);

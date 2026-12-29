@@ -212,3 +212,22 @@ export const exports = {
   whatClip: 'qeyd', whatProject: 'layihə', whatBook: 'kitab', whatHighlights: 'seçilmişlər',
   mathNote: 'Düsturlar ilkin TeX kimi göstərilir.', printMissing: 'Çap üçün sənəd tapılmadı',
 };
+
+export const slate = {
+  title: 'Slate tətbiqi',
+  text: 'Layihələr, qeydlər, lövhələr və seçimlər bu kompüterdə adi .md faylları kimi də saxlanılır. Dəyişikliklər hər iki tərəfə keçir. Məlumat yalnız bu kompüterdəki tətbiqə göndərilir.',
+  howTo: 'Slate-də “Ayarlar → TakeNotes → Qoş” açın və kodu bura yazın.',
+  code: 'Slate-dən kod',
+  connect: 'Qoş',
+  connecting: 'Qoşulur…',
+  connected: 'Qoşulub',
+  syncedAt: 'Son mübadilə: {time}',
+  syncNow: 'İndi mübadilə et',
+  disconnect: 'Ayır',
+  disconnectText: 'Qeydlər həm burada, həm də fayllarda qalacaq, amma dəyişikliklər daha keçməyəcək.',
+  err_offline: 'Slate cavab vermir. Tətbiqi açın: mübadilə özü başlayacaq.',
+  err_refused: 'Slate bu brauzeri artıq tanımır. Ayırın və yenidən qoşun.',
+  err_code: 'Kod səhvdir və ya köhnəlib. Slate-də yenisini götürün.',
+  err_vault: 'Slate-də qeydlər qovluğu açılmayıb.',
+  err_failed: 'Mübadilə alınmadı: {detail}',
+};

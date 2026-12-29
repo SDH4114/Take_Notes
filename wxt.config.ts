@@ -18,7 +18,8 @@ export default defineConfig({
       // Chrome: the service worker has no DOM → offscreen document (src/core/dom.ts). `sidePanel` is added by WXT.
       // unlimitedStorage: notes, PDFs and images live in IndexedDB; without it the browser may evict that data under
       // disk pressure (no install/update prompt in Firefox or Chrome, so auto-updates are not held back).
-      permissions: ['storage', 'unlimitedStorage', 'contextMenus', 'downloads', 'tabs', 'scripting', ...(firefox ? [] : ['offscreen'])],
+      // alarms: asks the Slate app for changes once a minute, only after the user connected it (no prompt either).
+      permissions: ['storage', 'unlimitedStorage', 'alarms', 'contextMenus', 'downloads', 'tabs', 'scripting', ...(firefox ? [] : ['offscreen'])],
       host_permissions: ['<all_urls>'],
       commands: {
         'tn-save-selection': { suggested_key: { default: 'Alt+Shift+S' }, description: 'Save selection to TakeNotes' },

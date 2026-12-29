@@ -212,3 +212,22 @@ export const exports = {
   whatClip: 'クリップ', whatProject: 'プロジェクト', whatBook: '本', whatHighlights: 'ハイライト',
   mathNote: '数式は TeX のまま表示されます。', printMissing: '印刷するドキュメントが見つかりません',
 };
+
+export const slate = {
+  title: 'Slate アプリ',
+  text: 'プロジェクト、ノート、ボード、ハイライトは、このコンピューター上の通常の .md ファイルとしても保存されます。変更は双方向に反映されます。データは同じコンピューター上のアプリにのみ送信されます。',
+  howTo: 'Slate で「設定 → TakeNotes → 接続」を開き、コードをここに入力してください。',
+  code: 'Slate のコード',
+  connect: '接続',
+  connecting: '接続中…',
+  connected: '接続済み',
+  syncedAt: '最後の同期: {time}',
+  syncNow: '今すぐ同期',
+  disconnect: '切断',
+  disconnectText: 'ノートはここにもファイルにも残りますが、変更は反映されなくなります。',
+  err_offline: 'Slate が応答しません。アプリを開くと自動的に同期が始まります。',
+  err_refused: 'Slate はこのブラウザーを認識していません。切断してから接続し直してください。',
+  err_code: 'コードが間違っているか、期限切れです。Slate で新しいコードを取得してください。',
+  err_vault: 'Slate でノートのフォルダーが開かれていません。',
+  err_failed: '同期に失敗しました: {detail}',
+};

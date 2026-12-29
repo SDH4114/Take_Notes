@@ -7,6 +7,7 @@ import { setupCrawlBackground } from '@/src/crawl/background';
 import { setupExportBackground } from '@/src/export/background';
 import { setupYoutubeBackground } from '@/src/youtube/background';
 import { setupSitesBackground } from '@/src/sites/background';
+import { setupSlateBackground } from '@/src/slate/background';
 import { initLang } from '@/src/core/lang';
 
 export default defineBackground(() => {
@@ -31,6 +32,7 @@ export default defineBackground(() => {
     ...setupCrawlBackground(),
     ...setupExportBackground(),
     ...setupYoutubeBackground(),
+    ...setupSlateBackground(),
   }, {
     // The only messages content scripts send; highlight handlers additionally check the sender's page URL.
     allowFromWebPages: ['highlight/save', 'highlight/recolor', 'highlight/setNote', 'highlight/delete', 'highlight/listForUrl', 'highlight/palette'],

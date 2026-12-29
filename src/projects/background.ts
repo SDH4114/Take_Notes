@@ -10,13 +10,14 @@ const renderMarkdown = (md: string) => dom('renderMarkdown', { md });
 // Clip read-modify-writes run one at a time: updateClip awaits rendering between its read and its put, and a
 // clip/patch or reorder landing in that gap would otherwise be overwritten with the older copy.
 let clipQueue: Promise<unknown> = Promise.resolve();
-function serialClip<T>(fn: () => Promise<T>): Promise<T> {
+export function serialClip<T>(fn: () => Promise<T>): Promise<T> {
   const run = clipQueue.then(fn, fn);
   clipQueue = run.catch(() => undefined);
   return run;
 }
 
-async function updateClip(input: Clip): Promise<Clip> {
+/** Call it inside serialClip(). */
+export async function updateClip(input: Clip): Promise<Clip> {
   const existing = await clips.get(input.id);
   if (!existing) throw new Error(`Clip not found: ${input.id}`);
   const next: Clip = { ...input, updatedAt: nowIso() };
