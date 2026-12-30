@@ -46,8 +46,10 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
       continue;
     }
     const words = line.replace(ITEM, '');
-    const both = words.indexOf(' ::: ');
-    const one = words.indexOf(' :: ');
+    // Signs inside `code` are an example, not a card.
+    const open = words.replace(/`[^`\n]*`/g, (c) => 'x'.repeat(c.length));
+    const both = open.indexOf(' ::: ');
+    const one = open.indexOf(' :: ');
     if (both >= 0) {
       const [a, b] = [words.slice(0, both), words.slice(both + 5)];
       add(a, b);
@@ -56,7 +58,7 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
       add(words.slice(0, one), words.slice(one + 4));
     } else if (hidden) {
       const plain = (s: string) => s.replace(HIDDEN, '$1');
-      for (const m of words.matchAll(HIDDEN)) add(`${plain(words.slice(0, m.index))}[…]${plain(words.slice(m.index + m[0].length))}`, plain(words));
+      for (const m of open.matchAll(HIDDEN)) add(`${plain(words.slice(0, m.index))}[…]${plain(words.slice(m.index + m[0].length))}`, plain(words));
     }
   }
   return out;

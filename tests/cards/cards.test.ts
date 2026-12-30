@@ -15,6 +15,11 @@ describe('readCards', () => {
     expect(sides('Свет ==быстрее== ==звука==', ['Cards'])).toEqual([['Свет […] звука', 'Свет быстрее звука'], ['Свет быстрее […]', 'Свет быстрее звука']]);
   });
 
+  it('an example in code is not a card', () => {
+    expect(sides('Пиши `вопрос :: ответ` или `a ::: b`, а `==x==` тут', ['cards'])).toEqual([]);
+    expect(sides('Что делает `a :: b`? :: зовёт `b`')).toEqual([['Что делает `a :: b`?', 'зовёт `b`']]);
+  });
+
   it('nothing in an empty note, in an unclosed fence, or with an empty side', () => {
     for (const md of ['', '?', '```\na :: b', 'a :: ', ' :: b', 'a\n?\n']) expect(sides(md)).toEqual([]);
   });
