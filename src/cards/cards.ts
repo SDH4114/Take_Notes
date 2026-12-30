@@ -11,7 +11,9 @@ export const CARDS_TAG = 'cards';
 
 export const isCardsNote = (tags: readonly string[]): boolean => tags.some((t) => TAGS.has(t.toLowerCase().replace(/^#/, '')));
 
-const ITEM = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*(?:\[[ xX]\]\s+)?/;
+const ITEM = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])(?:\s+|$))?(?:\[[ xX]\]\s+)?/;
+/** A line that may open or close a block of code, also inside a quote or a list item. */
+const FENCE = /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t][ \t>]*)*(`{3,}|~{3,})(.*)$/;
 const HIDDEN = /==([^=\n]+)==/g;
 
 export function readCards(markdown: string, tags: readonly string[] = []): Card[] {
@@ -27,22 +29,28 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
     const end = lines.findIndex((l, i) => i > 0 && l.trimEnd() === '---');
     if (end > 0) at = end + 1;
   }
+  // A question of several lines does not reach above this one.
+  let top = at;
   let fence = '';
   for (; at < lines.length; at++) {
     const line = lines[at]!;
-    const mark = /^\s*(```|~~~)/.exec(line)?.[1];
-    if (mark) {
-      fence = !fence ? mark : fence === mark ? '' : fence;
+    const [, mark = '', rest = ''] = FENCE.exec(line) ?? [];
+    if (fence) {
+      if (mark[0] === fence[0] && mark.length >= fence.length && !rest.trim()) fence = '';
       continue;
     }
-    if (fence) continue;
+    if (mark && !(mark[0] === '`' && rest.includes('`'))) {
+      fence = mark;
+      continue;
+    }
     if (line.trim() === '?' && filled(at - 1) && filled(at + 1)) {
       let from = at - 1;
-      while (filled(from - 1)) from--;
+      while (from > top && filled(from - 1)) from--;
       let to = at + 1;
       while (filled(to + 1)) to++;
       add(lines.slice(from, at).join('\n'), lines.slice(at + 1, to + 1).join('\n'));
       at = to;
+      top = to + 1;
       continue;
     }
     const words = line.replace(ITEM, '');
@@ -54,8 +62,10 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
       const [a, b] = [words.slice(0, both), words.slice(both + 5)];
       add(a, b);
       add(b, a);
+      top = at + 1;
     } else if (one >= 0) {
       add(words.slice(0, one), words.slice(one + 4));
+      top = at + 1;
     } else if (hidden) {
       const plain = (s: string) => s.replace(HIDDEN, '$1');
       for (const m of open.matchAll(HIDDEN)) add(`${plain(words.slice(0, m.index))}[…]${plain(words.slice(m.index + m[0].length))}`, plain(words));

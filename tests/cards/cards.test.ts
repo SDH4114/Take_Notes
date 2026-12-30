@@ -20,6 +20,24 @@ describe('readCards', () => {
     expect(sides('Что делает `a :: b`? :: зовёт `b`')).toEqual([['Что делает `a :: b`?', 'зовёт `b`']]);
   });
 
+  // Tests with the same names and answers stand in Slate.
+  it('a card begins with its own signs', () => {
+    for (const [line, front] of [['**Термин** :: x', '**Термин**'], ['-273 °C :: x', '-273 °C'], ['1.5 В :: x', '1.5 В'], ['+7 :: x', '+7'], ['> - [ ] вода :: x', 'вода'], ['- **Термин** :: x', '**Термин**']] as const) {
+      expect(sides(line)).toEqual([[front, 'x']]);
+    }
+  });
+
+  it('a question ends where something else begins', () => {
+    expect(sides('---\ntags: a\n---\nВопрос\n?\nответ')).toEqual([['Вопрос', 'ответ']]);
+    expect(sides('a :: b\nВопрос\n?\nответ')).toEqual([['a', 'b'], ['Вопрос', 'ответ']]);
+  });
+
+  it('only a real fence hides cards', () => {
+    expect(sides('```x``` в строке\nc :: d')).toEqual([['c', 'd']]);
+    expect(sides('````\n```\na :: b\n```\n````\nc :: d')).toEqual([['c', 'd']]);
+    expect(sides('```\na :: b\n```js\na :: b\n```\nc :: d')).toEqual([['c', 'd']]);
+  });
+
   it('nothing in an empty note, in an unclosed fence, or with an empty side', () => {
     for (const md of ['', '?', '```\na :: b', 'a :: ', ' :: b', 'a\n?\n']) expect(sides(md)).toEqual([]);
   });
