@@ -13,7 +13,7 @@ export const dict: Dict<K> = {
   ru: {
     title: 'Приложение Slate',
     text: 'Проекты, заметки, доски и выделения хранятся ещё и обычными файлами .md на этом компьютере. Правки идут в обе стороны. Данные передаются только приложению на этом же компьютере.',
-    howTo: 'В Slate откройте «Настройки → TakeNotes → Подключить» и введите сюда код.',
+    howTo: 'В Slate откройте «Настройки → Подключения → TakeNotes → Подключить браузер» и введите сюда код.',
     code: 'Код из Slate', connect: 'Подключить', connecting: 'Подключение…', connected: 'Подключено',
     syncedAt: 'Последний обмен: {time}', syncNow: 'Обменяться сейчас', disconnect: 'Отключить',
     disconnectText: 'Заметки останутся и здесь, и в файлах, но правки перестанут переходить.',
@@ -26,7 +26,7 @@ export const dict: Dict<K> = {
   en: {
     title: 'Slate app',
     text: 'Projects, notes, boards and highlights are also kept as plain .md files on this computer. Changes go both ways. Data is sent only to the app on this same computer.',
-    howTo: 'In Slate open “Settings → TakeNotes → Connect” and type the code here.',
+    howTo: 'In Slate open “Settings → Connections → TakeNotes → Connect a browser” and type the code here.',
     code: 'Code from Slate', connect: 'Connect', connecting: 'Connecting…', connected: 'Connected',
     syncedAt: 'Last exchange: {time}', syncNow: 'Exchange now', disconnect: 'Disconnect',
     disconnectText: 'Notes stay both here and in the files, but changes stop going across.',

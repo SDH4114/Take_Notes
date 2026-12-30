@@ -2,6 +2,7 @@
 import { uiLang } from '@/src/core/i18n';
 import type { BackgroundMessages, Handlers } from '@/src/core/messages';
 import { books, clips, highlights, projects, settings } from '@/src/core/storage';
+import { cardsPackage } from '@/src/cards/export';
 import { highlightsForClip } from '@/src/highlight/apply';
 import { projectHighlights } from './document';
 import { buildBoardArtifact, buildBookArtifact, buildClipArtifact, buildHighlightsArtifact, buildProjectArtifact, type Artifact } from './build';
@@ -54,6 +55,13 @@ export function setupExportBackground(): Handlers<BackgroundMessages> {
     'export/highlights': async ({ url, projectId, format }) => {
       const ref = highlightsRef({ url, projectId });
       const { items, name } = await loadHighlights(ref, uiLang());
+      if (format === 'anki') {
+        const project = projectId ?? null;
+        const title = await projectName(project);
+        const blob = await cardsPackage(title, await clips.listByProject(project), items);
+        if (!blob) throw new Error(exportT()('errNoCards'));
+        return downloadBlob(blob, exportFilename(title, 'apkg'));
+      }
       if (!items.length) throw new Error(exportT()('errNoHighlights'));
       if (format === 'pdf') return exportPdf('highlights', ref, exportFilename(name, 'pdf'));
       await save(await buildHighlightsArtifact(items, name, format, await settings.get()));

@@ -249,7 +249,7 @@ export function ClipPane(p: {
 
       <div class="pane-body">
         <div class="pane-editor">
-          <MarkdownEditor value={draft.markdown} onChange={(v) => edit({ markdown: v })} onSave={() => void persist()}
+          <MarkdownEditor value={draft.markdown} onChange={(v) => edit({ markdown: v })} onSave={() => void persist()} onProblem={(m) => ui.toast(m, true)}
             highlights={p.highlights} onOpenLink={p.onOpenLink} autofocus={p.fresh}
             onReady={(api) => { editorApi.current = api; reveal(); }} />
         </div>

@@ -8,7 +8,7 @@ import * as zh from '@/src/locales/zh';
 import { translator } from './i18n';
 import type {
   Book, Clip, CrawlProgress, ExportFormat, ExtractResult, Highlight,
-  HighlightColor, Project, TocEntry, TrackInfo,
+  HighlightColor, Project, SourceMeta, TocEntry, TrackInfo,
 } from './types';
 import type { SlateState } from '@/src/slate/protocol';
 
@@ -46,6 +46,9 @@ export interface BackgroundMessages {
   'highlight/palette': [void, { colors: string[]; defaultColor: string }];
   /** Open (or focus) the highlight's page, scroll to it and flash it. */
   'highlight/open': [{ id: string }, void];
+  // cards and pictures from pages (owner: cards module)
+  /** Write a card into the cards note of the active project. `picture`: address of an image on the page. */
+  'card/add': [{ front: string; back: string; picture?: string; pictureOn?: 'front' | 'back' }, { note: string }];
   // crawler (owner: crawl module)
   'crawl/detectToc': [{ tabId?: number }, TocEntry[]];
   'crawl/start': [{ title: string; rootUrl: string; entries: TocEntry[] }, { started: true }];
@@ -80,6 +83,12 @@ export interface ContentMessages {
   'content/refreshHighlights': [void, void];
   /** Scroll to a rendered highlight and flash it; false if it could not be found on the page. */
   'content/focusHighlight': [{ id: string }, boolean];
+  /** Open the form of a new card next to the page: from the selection, or with a picture. */
+  'content/newCard': [{ picture?: string }, void];
+  /** Metadata of the page, for a picture saved from it. */
+  'content/source': [void, SourceMeta];
+  /** Short message in the corner of the page. */
+  'content/notice': [{ text: string }, void];
   'content/detectToc': [void, TocEntry[]];
   'content/pickToc': [void, TocEntry[]];
   'content/youtubeTracks': [void, TrackInfo[]];

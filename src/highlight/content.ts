@@ -3,6 +3,7 @@ import { send as sendMessage, type ContentMessages, type Handlers } from '@/src/
 import type { Highlight, HighlightColor } from '@/src/core/types';
 import { newId, normalizeUrl, nowIso } from '@/src/core/util';
 import { extractSourceMeta } from '@/src/cite';
+import { openCardForm } from '@/src/cards/content';
 import { createAnchor } from './anchor';
 import { openPopover } from './popover';
 import {
@@ -186,7 +187,7 @@ export function createHighlightController(deps: ControllerDeps = {}) {
         console.warn('[take-notes] highlight failed', e);
         toolbar.showError(t('saveFailed'));
       });
-    }, loadPalette);
+    }, loadPalette, () => openCardForm({ text: window.getSelection()?.toString().trim() }));
     // Another route in a single-page app = another page: drop the old marks, load the new page's highlights.
     let seenUrl = pageUrl();
     const poll = setInterval(() => {

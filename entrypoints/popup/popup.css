@@ -16,3 +16,9 @@ body { width: 340px; }
 .pop-off { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-sub); border: 1px solid var(--border); font-size: 12px; }
 .pop-tracks { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-sub); border: 1px solid var(--border); }
 .pop-tracks-list { display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+.pop-slate summary { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; list-style: none; }
+.pop-slate summary::-webkit-details-marker { display: none; }
+.pop-slate summary:hover { background: var(--bg-hover); }
+.pop-slate[open] { padding-bottom: 4px; }
+.pop-slate p { margin: 6px 8px; }
+.pop-slate .row { padding: 0 8px; }

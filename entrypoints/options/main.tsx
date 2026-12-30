@@ -19,9 +19,8 @@ import { Icon } from '@/src/ui/icons';
 import { DEFAULT_SITE_ACCESS, addSite, normalizeSite, type SiteAccess } from '@/src/sites/rules';
 import { getSiteAccess, onSiteAccessChanged, setSiteAccess } from '@/src/sites/store';
 import { t as st } from '@/src/sites/strings';
-import { send } from '@/src/core/messages';
-import type { SlateState } from '@/src/slate/protocol';
 import { t as slt } from '@/src/slate/strings';
+import { SlateLink } from '@/src/slate/SlateLink';
 
 initTheme();
 initPageLang();
@@ -142,7 +141,7 @@ function Page() {
         />
       </Section>
 
-      <SlateSection />
+      <Section title={slt('title')} text={slt('text')}><SlateLink /></Section>
 
       <Section title={t('optDataTitle')} text={t('optDataText')}>
         <button type="button" class="btn danger" onClick={wipe}><Icon name="trash" size={14} />{t('deleteAll')}</button>
@@ -248,66 +247,6 @@ function SitesSection() {
           </ul>
         )}
       </div>
-    </Section>
-  );
-}
-
-/** Connection to the Slate app on this computer: a code once, then changes go both ways by themselves. */
-function SlateSection() {
-  const ui = useUi();
-  const [state, setState] = useState<SlateState | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const run = async (job: () => Promise<SlateState>) => {
-    setBusy(true);
-    try {
-      setState(await job());
-      return true;
-    } catch (e) {
-      // The background answers with the kind of the problem.
-      const kind = errText(e);
-      ui.toast(['offline', 'code', 'vault'].includes(kind) ? slt(`err_${kind}` as 'err_code') : slt('err_failed', { detail: kind }), true);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => { void run(() => send('slate/state')); }, []);
-  if (!state) return null;
-
-  const connect = async (e: Event) => {
-    e.preventDefault();
-    if (await run(() => send('slate/pair', { code }))) setCode('');
-  };
-  const disconnect = async () => {
-    if (await ui.confirm(slt('disconnect'), { message: slt('disconnectText'), okLabel: slt('disconnect') })) await run(() => send('slate/unlink'));
-  };
-
-  return (
-    <Section title={slt('title')} text={slt('text')}>
-      {state.linked ? (
-        <>
-          <p class="small" role="status">
-            {state.error ? slt(`err_${state.error}`, { detail: state.detail ?? '' }) : slt('connected')}
-            {state.syncedAt && <span class="muted"> · {slt('syncedAt', { time: new Date(state.syncedAt).toLocaleString() })}</span>}
-          </p>
-          <div class="row">
-            <button type="button" class="btn" disabled={busy} onClick={() => void run(() => send('slate/sync'))}>{slt('syncNow')}</button>
-            <button type="button" class="btn ghost" disabled={busy} onClick={() => void disconnect()}>{slt('disconnect')}</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p class="muted small">{slt('howTo')}</p>
-          <form class="row site-add" onSubmit={(e) => void connect(e)}>
-            <input class="input grow" value={code} inputMode="numeric" autocomplete="off" maxLength={7} placeholder={slt('code')} aria-label={slt('code')}
-              onInput={(e) => setCode(e.currentTarget.value)} />
-            <button type="submit" class="btn" disabled={busy || code.replace(/\D/g, '').length !== 6}>{busy ? slt('connecting') : slt('connect')}</button>
-          </form>
-        </>
-      )}
     </Section>
   );
 }

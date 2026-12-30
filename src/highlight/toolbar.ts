@@ -3,6 +3,7 @@
 import type { HighlightColor } from '@/src/core/types';
 import { colorHex } from '@/src/core/colors';
 import { t } from './strings';
+import { t as cardT } from '@/src/cards/strings';
 import { isTrustedEvent, shadowMode } from '@/src/core/dom-guard';
 import { setHtml } from '@/src/core/html';
 
@@ -29,7 +30,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-
 .more{width:22px;height:26px;border-radius:999px;color:#71717a}
 .more:hover{background:rgba(127,127,127,.14);color:inherit}
 .more svg{transition:transform .15s}
-.bar.open .more svg{transform:rotate(180deg)}
+.bar.open .more:not(.card) svg{transform:rotate(180deg)}
 .rest{display:none;align-items:center;gap:2px;padding-left:2px;margin-left:2px;border-left:1px solid rgba(127,127,127,.25)}
 .bar.open .rest{display:flex;animation:in .12s ease-out}
 @media (prefers-color-scheme:dark){.more{color:#a1a1aa}}
@@ -38,6 +39,8 @@ button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-
 @media (prefers-reduced-motion:reduce){.bar,.bar.open .rest{animation:none}.more svg,.sw i{transition:none}}
 `;
 
+/** Two cards; the same drawing as `layers` elsewhere would be too fine at this size. */
+const CARD = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/></svg>';
 const CHEVRON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
 export function isEditable(node: Node | null): boolean {
@@ -66,6 +69,8 @@ export function centeredPosition(
 export function createSelectionToolbar(
   onPick: (color: HighlightColor) => void,
   loadPalette: () => Promise<Palette> = async () => ({ colors: ['#facc15'], defaultColor: '#facc15' }),
+  /** Make a card of the selection. */
+  onCard?: () => void,
 ): { destroy(): void; showError(text: string): void } {
   const host = document.createElement('div');
   host.id = HOST_ID;
@@ -120,6 +125,20 @@ export function createSelectionToolbar(
       wrap.className = 'rest';
       rest.forEach((c) => wrap.appendChild(swatch(c, t('highlight'))));
       bar.append(more, wrap);
+    }
+    if (onCard) {
+      const card = document.createElement('button');
+      card.className = 'more card';
+      card.title = cardT('menuCard');
+      card.setAttribute('aria-label', card.title);
+      setHtml(card, CARD); // static constant
+      card.addEventListener('mousedown', (e) => e.preventDefault()); // keep the page selection alive
+      card.addEventListener('click', (e) => {
+        if (!isTrustedEvent(e)) return;
+        hide();
+        onCard();
+      });
+      bar.append(card);
     }
   }
 

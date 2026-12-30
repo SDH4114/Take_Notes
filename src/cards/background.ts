@@ -1,0 +1,99 @@
+// Cards and pictures taken from web pages: context menus, and writing them into notes.
+import { browser } from 'wxt/browser';
+import { dom } from '@/src/core/dom';
+import { broadcast, sendToTab, type BackgroundMessages, type Handlers } from '@/src/core/messages';
+import { activeProjectId, clips } from '@/src/core/storage';
+import type { Clip, SourceMeta } from '@/src/core/types';
+import { newId, normalizeUrl, nowIso } from '@/src/core/util';
+import { serialClip, updateClip } from '@/src/projects/background';
+import { CARDS_TAG, addCard, addPicture, appendText, cardText, isCardsNote, pageHeading } from './cards';
+import { fetchPicture, PictureError } from './picture';
+import { t } from './strings';
+
+export const MENU_CARD = 'tn-card';
+export const MENU_CARD_PICTURE = 'tn-card-picture';
+export const MENU_PICTURE = 'tn-picture';
+
+/** Called from entrypoints/background.ts after contextMenus.removeAll() on install/update. */
+export function createCardMenus(): void {
+  browser.contextMenus.create({ id: MENU_CARD, title: t('menuCard'), contexts: ['selection'] });
+  browser.contextMenus.create({ id: MENU_CARD_PICTURE, title: t('menuCardPicture'), contexts: ['image'] });
+  browser.contextMenus.create({ id: MENU_PICTURE, title: t('menuPicture'), contexts: ['image'] });
+}
+
+const picture = (url: string) => fetchPicture(url).catch((e: unknown) => {
+  throw e instanceof PictureError ? new Error(t(`err_${e.kind}`)) : e;
+});
+
+/** Change a note, or make it when there is none. */
+async function write(note: Clip | undefined, fresh: Pick<Clip, 'title' | 'source' | 'tags' | 'projectId'>, change: (markdown: string) => string): Promise<Clip> {
+  if (note) return updateClip({ ...note, markdown: change(note.markdown) });
+  const now = nowIso();
+  const markdown = change('');
+  const clip: Clip = {
+    ...fresh, id: newId(), kind: 'selection', markdown, html: await dom('renderMarkdown', { md: markdown }), order: await clips.nextOrder(fresh.projectId),
+    assetIds: [], createdAt: now, updatedAt: now,
+  };
+  await clips.put(clip);
+  broadcast('data/changed', { kind: 'clip' });
+  return clip;
+}
+
+export async function saveCard(
+  card: { front: string; back: string; picture?: string; pictureOn?: 'front' | 'back' }, page: { url: string; title: string },
+): Promise<Clip> {
+  const data = card.picture ? await picture(card.picture) : null;
+  const side = (text: string, here: boolean) => ({ text: text.trim(), here: here && !!data });
+  const [front, back] = [side(card.front, card.pictureOn !== 'back'), side(card.back, card.pictureOn === 'back')];
+  if ([front, back].some((s) => !s.text && !s.here)) throw new Error(t('empty'));
+  const projectId = await activeProjectId();
+  return serialClip(async () => {
+    const note = (await clips.listByProject(projectId)).find((c) => !c.source.url && isCardsNote(c.tags));
+    const title = t('noteTitle');
+    return write(note, { title, projectId, tags: [CARDS_TAG], source: { url: '', title, authors: [], accessed: nowIso() } }, (markdown) => {
+      const kept = data ? addPicture(markdown, data) : { markdown, label: '' };
+      const [a, b] = [front, back].map((s) => [s.here ? `![][${kept.label}]` : '', s.text].filter(Boolean).join(s.text.includes('\n') ? '\n' : ' '));
+      return addCard(kept.markdown, pageHeading(page.title, page.url), cardText(a!, b!));
+    });
+  });
+}
+
+/** Add a picture to the note of its page; without one, the note is made. */
+export async function savePicture(url: string, source: SourceMeta): Promise<Clip> {
+  const data = await picture(url);
+  const projectId = await activeProjectId();
+  return serialClip(async () => {
+    const page = normalizeUrl(source.url);
+    const note = (await clips.listByProject(projectId)).find((c) => c.source.url && normalizeUrl(c.source.url) === page);
+    return write(note, { title: source.title || page, projectId, tags: [], source }, (markdown) => {
+      const kept = addPicture(markdown, data);
+      return appendText(kept.markdown, `![][${kept.label}]`);
+    });
+  });
+}
+
+export function setupCardsBackground(): Handlers<BackgroundMessages> {
+  browser.contextMenus?.onClicked?.addListener((info, tab) => {
+    const id = tab?.id;
+    if (id == null) return;
+    const src = info.srcUrl;
+    const work = async () => {
+      if (info.menuItemId === MENU_CARD) await sendToTab(id, 'content/newCard', {});
+      else if (info.menuItemId === MENU_CARD_PICTURE && src) await sendToTab(id, 'content/newCard', { picture: src });
+      else if (info.menuItemId === MENU_PICTURE && src) {
+        // Asking the page first: it refuses where TakeNotes is switched off.
+        const source = await sendToTab(id, 'content/source');
+        const text = await savePicture(src, source).then((c) => t('pictureSaved', { title: c.title }), (e: unknown) => (e instanceof Error ? e.message : String(e)));
+        await sendToTab(id, 'content/notice', { text });
+      }
+    };
+    work().catch((e) => console.warn('[take-notes] card or picture from the menu failed', e));
+  });
+  return {
+    'card/add': async (card, sender) => {
+      const { tab } = sender;
+      const note = await saveCard(card, { url: normalizeUrl(tab?.url ?? sender.url ?? ''), title: tab?.title ?? '' });
+      return { note: note.title };
+    },
+  };
+}

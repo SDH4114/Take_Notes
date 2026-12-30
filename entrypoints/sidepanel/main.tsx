@@ -271,7 +271,7 @@ function App() {
         <Bibliography sources={sources} style={style} />
         <ExportMenu
           variant="primary" placement="up" align="left"
-          subject={{ kind: 'project', projectId }} extra={{ kind: 'highlights', projectId }} extraFormats={['anki-tsv']}
+          subject={{ kind: 'project', projectId }} extra={{ kind: 'highlights', projectId }} extraFormats={['anki', 'anki-tsv']}
         />
       </footer>
     </div>

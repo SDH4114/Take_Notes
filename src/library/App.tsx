@@ -731,7 +731,7 @@ export function App() {
                 {nav.view === 'board' && (
                   <ExportMenu subject={{ kind: 'board', projectId: nav.project }} label={lt('exportBoard')} placement="down" align="right" />
                 )}
-                <ExportMenu label={lt('exportProjectBtn')} subject={{ kind: 'project', projectId: nav.project }} extra={{ kind: 'highlights', projectId: nav.project }} extraFormats={['anki-tsv']}
+                <ExportMenu label={lt('exportProjectBtn')} subject={{ kind: 'project', projectId: nav.project }} extra={{ kind: 'highlights', projectId: nav.project }} extraFormats={['anki', 'anki-tsv']}
                   variant="icon" placement="down" align="right" />
               </span>
             )}

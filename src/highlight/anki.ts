@@ -22,14 +22,16 @@ function domainTag(url: string): string | null {
   }
 }
 
+/** Question and answer of a highlight: its note asks about its text; without a note the source is the answer. */
+export const ankiSides = (h: Highlight): [string, string] =>
+  h.note?.trim() ? [h.note, h.text] : [h.text, `${h.source.title} ${h.source.url}`];
+export const ankiTags = (h: Highlight): string[] => [domainTag(h.source.url), 'takenotes'].filter((t): t is string => !!t);
+
 /** Build a TSV importable by Anki (front<TAB>back<TAB>tags), with "#separator:tab" headers. */
 export function highlightsToAnkiTsv(items: Highlight[]): string {
   const rows = items.map((h) => {
-    const [front, back] = h.note?.trim()
-      ? [h.note, h.text]
-      : [h.text, `${h.source.title} ${h.source.url}`];
-    const tags = [domainTag(h.source.url), 'takenotes'].filter(Boolean).join(' ');
-    return `${field(front)}\t${field(back)}\t${tags}`;
+    const [front, back] = ankiSides(h);
+    return `${field(front)}\t${field(back)}\t${ankiTags(h).join(' ')}`;
   });
   return [...HEADERS, ...rows].join('\n') + '\n';
 }

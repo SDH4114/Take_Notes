@@ -127,7 +127,7 @@ export function HighlightPane(p: {
       </div>
       <div class="pane-body">
         <div class="pane-editor">
-          <MarkdownEditor value={draft.body} onChange={(v) => edit({ body: v })} onSave={() => void persist()} />
+          <MarkdownEditor value={draft.body} onChange={(v) => edit({ body: v })} onSave={() => void persist()} onProblem={(m) => ui.toast(m, true)} />
         </div>
       </div>
     </section>

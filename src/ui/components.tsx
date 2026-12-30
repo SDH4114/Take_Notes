@@ -317,7 +317,8 @@ const OPTIONS: Record<ExportSubject['kind'], { format: ExportFormat; label: () =
   highlights: [
     { format: 'md', label: () => ut('exportHlMd'), hint: () => ut('exportHlMdHint'), icon: 'highlighter' },
     { format: 'pdf', label: () => ut('exportHlPdf'), hint: () => ut('exportHlPdfHint'), icon: 'book' },
-    { format: 'anki-tsv', label: () => ut('exportAnki'), hint: () => ut('exportAnkiHint'), icon: 'layers' },
+    { format: 'anki', label: () => ut('exportAnki'), hint: () => ut('exportAnkiHint'), icon: 'layers' },
+    { format: 'anki-tsv', label: () => ut('exportAnkiText'), hint: () => ut('exportAnkiTextHint'), icon: 'file' },
   ],
 };
 

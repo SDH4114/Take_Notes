@@ -14,6 +14,9 @@ import {
   type Edit, type Sel,
 } from '@/src/library/format';
 import type { Highlight } from '@/src/core/types';
+import { addPicture } from '@/src/cards/cards';
+import { PictureError, toDataUrl } from '@/src/cards/picture';
+import { t as cardT } from '@/src/cards/strings';
 import { IconButton } from './components';
 import { livePreview, setHighlights } from './livepreview';
 import type { IconName } from './icons';
@@ -114,6 +117,29 @@ const wrapOnType = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
+/** Pictures go inside the note: a short mark at the cursor, the bytes at the end. */
+function insertPictures(view: EditorView, files: FileList | undefined, onProblem?: (message: string) => void, at?: number): boolean {
+  const pictures = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (!pictures.length) return false;
+  if (at !== undefined) view.dispatch({ selection: { anchor: at } });
+  void (async () => {
+    for (const file of pictures) {
+      try {
+        const url = await toDataUrl(file);
+        const before = view.state.doc.toString();
+        const { from, to } = view.state.selection.main;
+        const { label } = addPicture(before, url);
+        const mark = `![][${label}]`;
+        const after = addPicture(before.slice(0, from) + mark + before.slice(to), url).markdown;
+        view.dispatch({ changes: diffChange(before, after), selection: { anchor: from + mark.length }, userEvent: 'input.paste' });
+      } catch (e) {
+        onProblem?.(e instanceof PictureError ? cardT(`err_${e.kind}`) : String(e));
+      }
+    }
+  })();
+  return true;
+}
+
 export interface EditorApi {
   focus(): void;
   /** Scroll to a 0..1 fraction of the scrollable height. */
@@ -128,6 +154,8 @@ export interface MarkdownEditorProps {
   onSave?: () => void;
   onScroll?: (ratio: number) => void;
   onReady?: (api: EditorApi) => void;
+  /** A pasted or dropped picture could not be used. */
+  onProblem?: (message: string) => void;
   autofocus?: boolean;
   hideToolbar?: boolean;
   /** Page highlights colored inside the note. */
@@ -162,6 +190,9 @@ export function MarkdownEditor(p: MarkdownEditorProps) {
         if (u.docChanged && !suppress.current) cb.current.onChange(u.state.doc.toString());
       }),
       EditorView.domEventHandlers({
+        // Word and browsers put a picture next to copied text: then the text is meant.
+        paste: (e, v) => !e.clipboardData?.getData('text/plain') && insertPictures(v, e.clipboardData?.files, cb.current.onProblem),
+        drop: (e, v) => insertPictures(v, e.dataTransfer?.files, cb.current.onProblem, v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? undefined),
         scroll: (_e, v) => {
           const d = v.scrollDOM;
           const max = d.scrollHeight - d.clientHeight;

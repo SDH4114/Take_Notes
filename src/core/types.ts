@@ -4,8 +4,9 @@ export type CitationStyle = 'gost' | 'apa' | 'mla';
 export type ClipKind = 'page' | 'selection' | 'transcript' | 'chapter';
 /** "#rrggbb" (v0.3+) or a legacy name ('yellow'|'green'|'blue'|'pink'|'purple'). Always read via colorHex(). */
 export type HighlightColor = string;
-/** 'pdf-zip': a zip of PDFs generated in JS (whole project); 'pdf' uses Firefox' own PDF printer. */
-export type ExportFormat = 'md' | 'md-zip' | 'md-folder-zip' | 'pdf' | 'pdf-zip' | 'anki-tsv';
+/** 'pdf-zip': a zip of PDFs generated in JS (whole project); 'pdf' uses Firefox' own PDF printer.
+ *  'anki': a package with pictures (cards of the notes and highlights); 'anki-tsv': highlights as text. */
+export type ExportFormat = 'md' | 'md-zip' | 'md-folder-zip' | 'pdf' | 'pdf-zip' | 'anki' | 'anki-tsv';
 
 /** Bibliographic metadata of a web source. Dates are ISO 8601 strings. */
 export interface SourceMeta {

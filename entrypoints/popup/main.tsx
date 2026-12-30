@@ -14,6 +14,8 @@ import { t } from '@/src/extract/strings';
 import { Icon, Logo } from '@/src/ui/icons';
 import { IconButton, Menu, ProjectPicker, UiProvider, errText, openLibrary, runExport, type MenuItem } from '@/src/ui/components';
 import { ut } from '@/src/ui/strings';
+import { SlateLink } from '@/src/slate/SlateLink';
+import { t as slt } from '@/src/slate/strings';
 import { crawlerPath, findClipForUrl, isYoutubeWatchUrl } from './logic';
 import { DEFAULT_SITE_ACCESS, addSite, isActiveOn, isBlocked, siteOf, unblockUrl, type SiteAccess } from '@/src/sites/rules';
 import { getSiteAccess, onSiteAccessChanged, setSiteAccess } from '@/src/sites/store';
@@ -249,6 +251,11 @@ function App() {
             <span class="muted small line">{t('crawlHint')}</span>
           </span>
         </button>
+
+        <details class="pop-slate">
+          <summary><Icon name="link" size={14} />{slt('title')}</summary>
+          <SlateLink />
+        </details>
       </div>
 
       <footer class="pop-foot">
