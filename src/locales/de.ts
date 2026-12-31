@@ -226,10 +226,12 @@ export const slate = {
   syncNow: 'Jetzt abgleichen',
   disconnect: 'Trennen',
   disconnectText: 'Die Notizen bleiben hier und in den Dateien, aber Änderungen werden nicht mehr übertragen.',
-  err_offline: 'Slate antwortet nicht. Öffnen Sie die App: Der Abgleich startet von selbst.',
+  err_offline: 'Slate antwortet nicht. Öffnen Sie die App: Der Abgleich startet von selbst. Wenn Sie diesen Browser in Slate getrennt haben, trennen Sie ihn auch hier und verbinden Sie ihn neu.',
+  err_pairOffline: 'Slate antwortet nicht. Öffnen Sie die App, klicken Sie auf „Browser verbinden“ und geben Sie hier den neuen Code ein.',
+  err_blocked: 'Der Browser lässt TakeNotes nicht zu Slate. Erlauben Sie der Erweiterung in den Erweiterungseinstellungen des Browsers den Zugriff auf alle Websites.',
   err_refused: 'Slate kennt diesen Browser nicht mehr. Trennen und verbinden Sie ihn neu.',
   err_code: 'Der Code ist falsch oder abgelaufen. Holen Sie sich in Slate einen neuen.',
-  err_vault: 'In Slate ist kein Notizordner geöffnet.',
+  err_vault: 'Der Notizordner dieses Browsers ist in Slate nicht geöffnet: Entweder ist kein Ordner offen oder ein anderer Ordner.',
   err_failed: 'Abgleich fehlgeschlagen: {detail}',
 };
 

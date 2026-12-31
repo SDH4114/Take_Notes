@@ -226,10 +226,12 @@ export const slate = {
   syncNow: 'Échanger maintenant',
   disconnect: 'Déconnecter',
   disconnectText: 'Les notes restent ici et dans les fichiers, mais les modifications ne passent plus.',
-  err_offline: 'Slate ne répond pas. Ouvrez l’application : l’échange démarre tout seul.',
+  err_offline: 'Slate ne répond pas. Ouvrez l’application : l’échange démarre tout seul. Si vous avez déconnecté ce navigateur dans Slate, déconnectez-le ici aussi puis reconnectez-le.',
+  err_pairOffline: 'Slate ne répond pas. Ouvrez-le, cliquez sur « Connecter un navigateur » et tapez ici le nouveau code.',
+  err_blocked: 'Le navigateur empêche TakeNotes de joindre Slate. Dans les réglages des extensions du navigateur, autorisez l’extension à accéder à tous les sites.',
   err_refused: 'Slate ne connaît plus ce navigateur. Déconnectez-le puis reconnectez-le.',
   err_code: 'Le code est faux ou expiré. Prenez-en un nouveau dans Slate.',
-  err_vault: 'Aucun dossier de notes n’est ouvert dans Slate.',
+  err_vault: 'Le dossier de notes de ce navigateur n’est pas ouvert dans Slate : aucun dossier n’est ouvert, ou c’est un autre dossier.',
   err_failed: 'L’échange a échoué : {detail}',
 };
 

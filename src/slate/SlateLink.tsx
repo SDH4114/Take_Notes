@@ -19,7 +19,9 @@ export function SlateLink() {
     } catch (e) {
       // The background answers with the kind of the problem.
       const kind = errText(e);
-      ui.toast(['offline', 'code', 'vault'].includes(kind) ? t(`err_${kind}` as 'err_code') : t('err_failed', { detail: kind }), true);
+      // Only pairing can fail for want of an answer: there the app may be open, with its code gone.
+      ui.toast(kind === 'offline' ? t('err_pairOffline')
+        : ['blocked', 'code', 'vault'].includes(kind) ? t(`err_${kind}` as 'err_code') : t('err_failed', { detail: kind }), true);
       return false;
     } finally {
       setBusy(false);

@@ -40,7 +40,8 @@ export interface SlateAnswer {
   later: boolean;
 }
 
-/** offline: the app is not running; refused: it does not know this browser (any more); code: wrong or old code;
- *  vault: no folder is open there. */
-export type SlateError = 'offline' | 'refused' | 'code' | 'vault' | 'failed';
+/** offline: no answer (the app is closed, or it does not listen: no code on its screen and no browser connected);
+ *  blocked: the browser does not let the extension reach it; refused: it does not know this browser (any more);
+ *  code: wrong or old code; vault: its notes folder for this browser is not open. */
+export type SlateError = 'offline' | 'blocked' | 'refused' | 'code' | 'vault' | 'failed';
 export interface SlateState { linked: boolean; syncedAt?: string; error?: SlateError; detail?: string }

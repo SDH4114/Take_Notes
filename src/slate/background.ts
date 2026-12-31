@@ -24,6 +24,10 @@ class SlateFailure extends Error {
   constructor(readonly kind: SlateError, detail = '') { super(detail || kind); }
 }
 
+/** Without access to the address the request fails just like with the app closed. Access to sites can be taken away. */
+const allowed = (): Promise<boolean> =>
+  Promise.resolve().then(() => browser.permissions.contains({ origins: [`http://${new URL(SLATE_URL).hostname}/*`] })).catch(() => true);
+
 async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
   let res: Response;
   try {
@@ -32,7 +36,7 @@ async function post<T>(path: string, body: unknown, token?: string): Promise<T> 
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body),
     });
   } catch (e) {
-    throw new SlateFailure('offline', e instanceof Error ? e.message : String(e));
+    throw new SlateFailure((await allowed()) ? 'offline' : 'blocked', e instanceof Error ? e.message : String(e));
   }
   const data = (await res.json().catch(() => ({}))) as T & { detail?: string };
   if (res.ok) return data;

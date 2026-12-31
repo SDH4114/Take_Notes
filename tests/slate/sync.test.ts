@@ -162,4 +162,19 @@ describe('connection', () => {
     expect(await call('slate/unlink')).toEqual({ linked: false });
     vi.unstubAllGlobals();
   });
+
+  it('says when it is the browser that keeps TakeNotes from the app, not a closed app', async () => {
+    await (await db()).put('kv', { token: 'secret' }, 'slate');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    // Site access of the extension set to "on click" (Chrome) or taken away (Firefox).
+    const contains = vi.spyOn(fakeBrowser.permissions, 'contains').mockImplementation(async () => false);
+    const h = setupSlateBackground();
+    const sync = () => (h['slate/sync'] as (p: unknown, s: unknown) => Promise<unknown>)(undefined, {});
+    expect(await sync()).toMatchObject({ linked: true, error: 'blocked' });
+    expect(contains).toHaveBeenCalledWith({ origins: ['http://127.0.0.1/*'] });
+    contains.mockImplementation(async () => true);
+    expect(await sync()).toMatchObject({ linked: true, error: 'offline' });
+    contains.mockRestore();
+    vi.unstubAllGlobals();
+  });
 });

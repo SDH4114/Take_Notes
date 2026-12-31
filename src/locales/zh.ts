@@ -226,10 +226,12 @@ export const slate = {
   syncNow: '立即同步',
   disconnect: '断开连接',
   disconnectText: '笔记会保留在此处和文件中，但更改将不再同步。',
-  err_offline: 'Slate 没有响应。打开该应用后会自动开始同步。',
+  err_offline: 'Slate 没有响应。打开该应用后会自动开始同步。如果你已在 Slate 中断开此浏览器，请在这里也断开后重新连接。',
+  err_pairOffline: 'Slate 没有响应。请打开它，点击“连接浏览器”，然后在此输入新代码。',
+  err_blocked: '浏览器阻止了 TakeNotes 访问 Slate。请在浏览器的扩展设置中允许该扩展访问所有网站。',
   err_refused: 'Slate 不再识别此浏览器。请断开后重新连接。',
   err_code: '代码错误或已过期。请在 Slate 中获取新代码。',
-  err_vault: 'Slate 中没有打开笔记文件夹。',
+  err_vault: 'Slate 中没有打开此浏览器的笔记文件夹：没有打开任何文件夹，或打开的是另一个文件夹。',
   err_failed: '同步失败：{detail}',
 };
 

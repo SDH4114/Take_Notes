@@ -226,10 +226,12 @@ export const slate = {
   syncNow: 'İndi mübadilə et',
   disconnect: 'Ayır',
   disconnectText: 'Qeydlər həm burada, həm də fayllarda qalacaq, amma dəyişikliklər daha keçməyəcək.',
-  err_offline: 'Slate cavab vermir. Tətbiqi açın: mübadilə özü başlayacaq.',
+  err_offline: 'Slate cavab vermir. Tətbiqi açın: mübadilə özü başlayacaq. Bu brauzeri Slate-də ayırmısınızsa, burada da ayırıb yenidən qoşun.',
+  err_pairOffline: 'Slate cavab vermir. Onu açın, “Brauzer qoş” düyməsini basın və yeni kodu bura yazın.',
+  err_blocked: 'Brauzer TakeNotes-u Slate-ə buraxmır. Brauzerin genişlənmə ayarlarında ona bütün saytlara giriş icazəsi verin.',
   err_refused: 'Slate bu brauzeri artıq tanımır. Ayırın və yenidən qoşun.',
   err_code: 'Kod səhvdir və ya köhnəlib. Slate-də yenisini götürün.',
-  err_vault: 'Slate-də qeydlər qovluğu açılmayıb.',
+  err_vault: 'Slate-də bu brauzerin qeydlər qovluğu açıq deyil: ya qovluq açılmayıb, ya da başqa qovluq açıqdır.',
   err_failed: 'Mübadilə alınmadı: {detail}',
 };
 
