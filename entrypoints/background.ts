@@ -9,6 +9,7 @@ import { setupYoutubeBackground } from '@/src/youtube/background';
 import { createCardMenus, MENU_CARD, MENU_CARD_PICTURE, MENU_PICTURE, setupCardsBackground } from '@/src/cards/background';
 import { setupSitesBackground } from '@/src/sites/background';
 import { setupSlateBackground } from '@/src/slate/background';
+import { setupDeskBackground } from '@/src/desk/background';
 import { initLang } from '@/src/core/lang';
 
 export default defineBackground(() => {
@@ -36,6 +37,7 @@ export default defineBackground(() => {
     ...setupExportBackground(),
     ...setupYoutubeBackground(),
     ...setupSlateBackground(),
+    ...setupDeskBackground(),
   }, {
     // The only messages content scripts send; highlight handlers additionally check the sender's page URL.
     allowFromWebPages: ['highlight/save', 'highlight/recolor', 'highlight/setNote', 'highlight/delete', 'highlight/listForUrl', 'highlight/palette', 'card/add'],

@@ -7,10 +7,11 @@ import * as zh from '@/src/locales/zh';
 
 type K =
   | 'title' | 'text' | 'howTo' | 'code' | 'connect' | 'connecting' | 'connected' | 'syncedAt' | 'syncNow' | 'disconnect'
-  | 'disconnectText' | 'err_offline' | 'err_pairOffline' | 'err_blocked' | 'err_consent' | 'err_refused' | 'err_code' | 'err_vault' | 'err_failed';
+  | 'disconnectText' | 'err_offline' | 'err_pairOffline' | 'err_blocked' | 'err_consent' | 'err_refused' | 'err_code' | 'err_vault' | 'err_failed' | 'err_old';
 
 export const dict: Dict<K> = {
   ru: {
+    err_old: 'Эта страница появилась в Slate 0.10.1. Обновите приложение.',
     title: 'Приложение Slate',
     text: 'Проекты, заметки, доски и выделения хранятся ещё и обычными файлами .md на этом компьютере. Правки идут в обе стороны. Данные передаются только приложению на этом же компьютере.',
     howTo: 'В Slate откройте «Настройки → Подключения → TakeNotes → Подключить браузер» и введите сюда код.',
@@ -27,6 +28,7 @@ export const dict: Dict<K> = {
     err_failed: 'Обмен не удался: {detail}',
   },
   en: {
+    err_old: 'This page needs Slate 0.10.1 or newer. Update the app.',
     title: 'Slate app',
     text: 'Projects, notes, boards and highlights are also kept as plain .md files on this computer. Changes go both ways. Data is sent only to the app on this same computer.',
     howTo: 'In Slate open “Settings → Connections → TakeNotes → Connect a browser” and type the code here.',

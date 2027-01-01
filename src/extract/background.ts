@@ -4,6 +4,7 @@ import { broadcast, resolveTabId, sendToTab, type BackgroundMessages, type Handl
 import { activeProjectId, clips } from '@/src/core/storage';
 import type { Clip, ClipKind } from '@/src/core/types';
 import { newId, nowIso } from '@/src/core/util';
+import { normTag } from '@/src/library/graph';
 import { t } from './strings';
 
 export const MENU_SELECTION = 'tn-extract-selection';
@@ -12,7 +13,7 @@ export const MENU_PAGE = 'tn-extract-page';
 export const COMMAND_SAVE_SELECTION = 'tn-save-selection';
 export const COMMAND_SAVE_PAGE = 'tn-save-page';
 
-interface SavePayload { tabId?: number; projectId?: string | null }
+interface SavePayload { tabId?: number; projectId?: string | null; tags?: string[] }
 
 /** Extract in the tab and persist as a clip. Returns null when there is no selection. */
 export async function saveClip(kind: 'page' | 'selection', payload: SavePayload): Promise<Clip | null> {
@@ -31,7 +32,7 @@ export async function saveClip(kind: 'page' | 'selection', payload: SavePayload)
     html: result.html,
     markdown: result.markdown,
     source: result.source,
-    tags: [],
+    tags: [...new Set((payload.tags ?? []).map(normTag).filter(Boolean))],
     order: await clips.nextOrder(projectId),
     assetIds: [],
     createdAt: now,

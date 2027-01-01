@@ -7,16 +7,28 @@ import * as zh from '@/src/locales/zh';
 
 type K =
   | 'menuCard' | 'menuCardPicture' | 'menuPicture' | 'noteTitle' | 'title' | 'question' | 'answer' | 'swap' | 'save' | 'cancel' | 'saved'
-  | 'pictureSaved' | 'empty' | 'err_load' | 'err_type' | 'err_large';
+  | 'pictureSaved' | 'empty' | 'err_load' | 'err_type' | 'err_large' | 'hide' | 'cloze' | 'plain' | 'sentence' | 'emptyCloze' | 'cardGone';
 
 export const dict: Dict<K> = {
   ru: {
+    hide: 'Скрыть выделенное',
+    cloze: 'С пропуском',
+    plain: 'Вопрос и ответ',
+    sentence: 'Предложение',
+    emptyCloze: 'Выделите в предложении слова и нажмите «Скрыть выделенное».',
+    cardGone: 'Этой карточки уже нет в заметке.',
     menuCard: 'Карточка Anki из выделенного', menuCardPicture: 'Карточка Anki с этой картинкой', menuPicture: 'Сохранить картинку в заметку',
     noteTitle: 'Карточки', title: 'Новая карточка', question: 'Вопрос', answer: 'Ответ', swap: 'Поменять местами', save: 'Сохранить', cancel: 'Отмена',
     saved: 'Сохранено в заметку «{note}»', pictureSaved: 'Картинка сохранена в заметку «{title}»', empty: 'Нужны и вопрос, и ответ.',
     err_load: 'Картинка не скачалась: сайт её не отдаёт.', err_type: 'Это не картинка или её формат не подходит.', err_large: 'Картинка больше 5 МБ.',
   },
   en: {
+    hide: 'Hide the selected words',
+    cloze: 'Hidden words',
+    plain: 'Question and answer',
+    sentence: 'Sentence',
+    emptyCloze: 'Select words in the sentence and press “Hide the selected words”.',
+    cardGone: 'This card is not in the note any more.',
     menuCard: 'Anki card from the selection', menuCardPicture: 'Anki card with this picture', menuPicture: 'Save the picture to a note',
     noteTitle: 'Cards', title: 'New card', question: 'Question', answer: 'Answer', swap: 'Swap sides', save: 'Save', cancel: 'Cancel',
     saved: 'Saved to the note “{note}”', pictureSaved: 'Picture saved to the note “{title}”', empty: 'A card needs both a question and an answer.',

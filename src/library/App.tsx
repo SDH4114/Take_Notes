@@ -16,8 +16,14 @@ import { ut } from '@/src/ui/strings';
 import { ClipPane } from './ClipPane';
 import { BookList, ClipList, DRAG_CLIP, HighlightList, type BookSummary } from './Lists';
 import {
-  buildParams, filterClips, filterHighlights, isWideView, parseParams, type LibraryState, type LibraryView,
+  buildParams, filterClips, filterHighlights, isWideView, parseParams, type LibraryState, type LibraryView, DESK, isDesk,
 } from './logic';
+import { CardsView } from '@/src/desk/CardsView';
+import { PlanView } from '@/src/desk/PlanView';
+import { StudyView } from '@/src/desk/StudyView';
+import { TagsView } from '@/src/desk/TagsView';
+import { t as dt } from '@/src/desk/strings';
+import { tagTree } from '@/src/desk/tags';
 import { GraphView } from './GraphView';
 import { BoardView } from './BoardView';
 import { resolveWikilink } from './graph';
@@ -153,6 +159,7 @@ export function App() {
   // ---- derived
   const clips = clipMap.get(nav.project) ?? [];
   const allClips = useMemo(() => [...clipMap.values()].flat(), [clipMap]);
+  const knownTags = useMemo(() => tagTree(allClips).map((x) => x.tag), [allClips]);
   const clipById = useMemo(() => new Map(allClips.map((c) => [c.id, c])), [allClips]);
   const foldersOf = useCallback((projectId: string | null) =>
     folderList(storedFolders.get(projectId) ?? [], clipMap.get(projectId) ?? []), [storedFolders, clipMap]);
@@ -433,7 +440,7 @@ export function App() {
     setQuery('');
     setEditingTitle(false);
     // Notes view: the open tab stays; other views start without a selection.
-    const view = nav.view === 'books' ? 'clips' : nav.view;
+    const view = nav.view === 'books' || isDesk(nav.view) ? 'clips' : nav.view;
     go({ project: id, view, ...(view === 'clips' && activeOf(wsRef.current) ? {} : { clip: undefined }) });
   };
   const setView = (view: LibraryView) => {
@@ -512,6 +519,7 @@ export function App() {
     { id: 'split', label: lt('splitRight'), icon: 'columns', run: () => { const a = activeOf(wsRef.current); if (a) splitTab(a); } },
     { id: 'expand', label: lt('expandAll'), icon: 'folderOpen', run: () => setAllFolders(true) },
     { id: 'collapse', label: lt('collapseAll'), icon: 'folder', run: () => setAllFolders(false) },
+    ...DESK.map((v): Command => ({ id: v, label: dt(v), icon: ({ study: 'cap', plan: 'calendar', cards: 'layers', tags: 'tag' } as const)[v], run: () => setView(v) })),
     { id: 'graph', label: lt('graph'), icon: 'graph', run: () => setView('graph') },
     { id: 'board', label: lt('board'), icon: 'board', run: () => setView('board') },
     { id: 'highlights', label: lt('highlights'), icon: 'highlighter', run: () => setView('highlights') },
@@ -613,9 +621,9 @@ export function App() {
           onDropTab={dropTab(i)} onDropClip={dropClip(i)} />
         {c ? (
           <>
-            {crumbs(c)}
+            {c.section?.trim() && crumbs(c)}
             <ClipPane key={c.id} clip={c} projects={projects} fresh={c.id === freshId}
-              highlights={highlightsForClip(c, highlights)} onOpenLink={openLink}
+              knownTags={knownTags} highlights={highlightsForClip(c, highlights)} onOpenLink={openLink}
               folders={foldersOf(c.projectId)} onMoveToFolder={(f) => void moveToFolder(c, f)}
               focusHighlight={focusHl?.clip === c.id ? focusHl.id : undefined}
               onDelete={() => void deleteClip(c)} />
@@ -677,7 +685,10 @@ export function App() {
   );
   const navW = layout.navCollapsed ? 0 : layout.navWidth;
   const listW = layout.listCollapsed ? 0 : layout.listWidth;
-  const columns = wide ? `auto ${navW}px 0 minmax(0, 1fr)` : `auto ${navW}px 0 ${listW}px 0 minmax(0, 1fr)`;
+  const columns = `auto ${navW}px 0 minmax(0, 1fr)`;
+  const desk = isDesk(nav.view) ? nav.view : undefined;
+  /** Pages of one project have the tabs; books and the pages about everything have only a name. */
+  const inProject = !desk && nav.view !== 'books';
   const railBtn = (icon: IconName, title: string, onClick: () => void, active?: boolean, disabled?: boolean) => (
     <button type="button" class={`rail-btn ${active ? 'on' : ''}`} title={title} aria-label={title} aria-pressed={active} disabled={disabled} onClick={onClick}>
       <Icon name={icon} size={18} />
@@ -685,7 +696,7 @@ export function App() {
   );
 
   return (
-    <div class={`lib ${wide ? 'wide' : ''}`} style={{ gridTemplateColumns: columns }}>
+    <div class="lib" style={{ gridTemplateColumns: columns }}>
       {/* Always visible: panes can be hidden completely and come back from here. */}
       <nav class="rail" aria-label={lt('tabs')}>
         {railBtn('panelLeft', `${lt('toggleNav')} (⌘/Ctrl+\\)`, toggleNav, !layout.navCollapsed)}
@@ -697,7 +708,7 @@ export function App() {
         {railBtn('focus', lt('focusMode'), focusMode, layout.navCollapsed && layout.listCollapsed)}
       </nav>
       <div class={`pane-slot ${layout.navCollapsed ? 'collapsed' : ''}`} aria-hidden={layout.navCollapsed}>
-        <Nav projects={projects} counts={clipCounts} books={books} activeProject={nav.project} booksActive={nav.view === 'books'}
+        <Nav desk={desk} onDesk={setView} projects={projects} counts={clipCounts} books={books} activeProject={nav.project} booksActive={nav.view === 'books'}
           activeBook={nav.view === 'books' ? nav.clip : undefined} query={query} onQuery={setQuery} searchRef={searchRef}
           onSelectProject={selectProject} onRename={renameProject} onDelete={deleteProject} onNewProject={newProject}
           onImported={(id) => { setQuery(''); go({ project: id, view: 'clips', clip: undefined }); void load(); }}
@@ -708,11 +719,12 @@ export function App() {
           onChange={(v) => setLayout((l) => ({ ...l, navWidth: v }))} onReset={() => setLayout((l) => ({ ...l, navWidth: DEFAULT_LAYOUT.navWidth }))} />
       )}
 
-      <section class={`list-col pane-slot ${!wide && layout.listCollapsed ? 'collapsed' : ''}`} aria-hidden={!wide && layout.listCollapsed}>
-        <header class="list-head">
-          <div class="list-head-row">
-            {nav.view === 'books'
-              ? <h1 class="list-title">{lt('books')}</h1>
+      <section class="work">
+        {/* The bar stays where it is whatever is shown below it: the name as wide as the list, then the tabs. */}
+        <header class="topbar">
+          <div class="topbar-name" style={{ width: `${layout.listWidth}px` }}>
+            {!inProject
+              ? <h1 class="list-title">{desk ? dt(desk) : lt('books')}</h1>
               : editingTitle && project
                 ? <input class="list-title-input" defaultValue={project.name} autoFocus aria-label={lt('renameProject')}
                   onBlur={(e) => {
@@ -722,53 +734,56 @@ export function App() {
                   }}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = project.name; e.currentTarget.blur(); } }} />
                 : <h1 class="list-title truncate" title={project ? lt('renameProject') : undefined} onDblClick={() => { if (project) setEditingTitle(true); }}>{projectName(nav.project)}</h1>}
-            {project && nav.view !== 'books' && !editingTitle && (
+            {project && inProject && !editingTitle && (
               <IconButton icon="pencil" size="sm" title={lt('renameProject')} onClick={() => setEditingTitle(true)} />
             )}
-            {nav.view !== 'books' && (
-              <span class="list-actions">
-                <IconButton icon="folderPlus" title={lt('newFolder')} onClick={() => void newFolder()} />
-                {nav.view === 'board' && (
-                  <ExportMenu subject={{ kind: 'board', projectId: nav.project }} label={lt('exportBoard')} placement="down" align="right" />
-                )}
-                <ExportMenu label={lt('exportProjectBtn')} subject={{ kind: 'project', projectId: nav.project }} extra={{ kind: 'highlights', projectId: nav.project }} extraFormats={['anki', 'anki-tsv']}
-                  variant="icon" placement="down" align="right" />
-              </span>
-            )}
           </div>
-          {nav.view !== 'books' && (
+          {inProject && (
             <>
               <div class="view-tabs" role="tablist">
                 {tab('clips', 'note', lt('notes'), clips.length)}
                 {tab('highlights', 'highlighter', lt('highlights'), projectHighlights.length)}
-                {tab('graph', 'graph', lt('graph'))}
                 {tab('board', 'board', lt('board'))}
+                {tab('graph', 'graph', lt('graph'))}
               </div>
-              <button type="button" class="btn primary sm new-note-btn" onClick={() => void newNote()} title={`${lt('newNote')} (⌘/Ctrl+N)`}>
-                <Icon name="plus" size={14} /><span>{lt('newNote')}</span>
-              </button>
+              <span class="list-actions">
+                <IconButton icon="folderPlus" title={lt('newFolder')} onClick={() => void newFolder()} />
+                <ExportMenu lead={nav.view === 'board' ? { subject: { kind: 'board', projectId: nav.project }, title: lt('exportBoard') } : undefined} label={lt('exportProjectBtn')} subject={{ kind: 'project', projectId: nav.project }} extra={{ kind: 'highlights', projectId: nav.project }} extraFormats={['anki', 'anki-tsv']}
+                  variant="icon" placement="down" align="right" />
+                <button type="button" class="btn primary new-note-btn" onClick={() => void newNote()} title={`${lt('newNote')} (⌘/Ctrl+N)`}>
+                  <Icon name="plus" size={14} /><span>{lt('newNote')}</span>
+                </button>
+              </span>
             </>
           )}
         </header>
-        {!wide && <div class="list-body">{listBody}</div>}
-        {nav.view === 'graph' && (
-          <GraphView projectClips={clips} allClips={allClips} projects={projects} onOpen={openClip} onTag={searchTag} />
-        )}
-        {nav.view === 'board' && (
-          <BoardView projectId={nav.project} clips={clips} highlights={highlights} onOpen={openClip}
-            onMove={moveCardTo} onColumnRemoved={columnRemoved} onCreate={createCard} onDelete={(c) => void deleteClip(c)} />
+        {wide ? (
+          <div class="wide-view">
+            {nav.view === 'graph' && (
+              <GraphView projectClips={clips} allClips={allClips} projects={projects} onOpen={openClip} onTag={searchTag} />
+            )}
+            {nav.view === 'board' && (
+              <BoardView projectId={nav.project} clips={clips} highlights={highlights} onOpen={openClip}
+                onMove={moveCardTo} onColumnRemoved={columnRemoved} onCreate={createCard} onDelete={(c) => void deleteClip(c)} />
+            )}
+            {desk === 'study' && <StudyView />}
+            {desk === 'plan' && <PlanView />}
+            {desk === 'cards' && loaded && <CardsView clips={allClips} projects={projects} onOpen={openClip} onChanged={load} />}
+            {desk === 'tags' && loaded && <TagsView clips={allClips} highlights={highlights} onOpen={openClip} onOpenHighlight={openNote} onChanged={load} />}
+          </div>
+        ) : (
+          <div class="columns" style={{ gridTemplateColumns: `${listW}px 0 minmax(0, 1fr)` }}>
+            <section class={`list-col pane-slot ${layout.listCollapsed ? 'collapsed' : ''}`} aria-hidden={layout.listCollapsed}>
+              <div class="list-body">{listBody}</div>
+            </section>
+            {layout.listCollapsed ? <span /> : (
+              <Splitter value={layout.listWidth} min={LIST_MIN} max={LIST_MAX} label={lt('toggleList')} onCollapse={toggleList}
+                onChange={(v) => setLayout((l) => ({ ...l, listWidth: v }))} onReset={() => setLayout((l) => ({ ...l, listWidth: DEFAULT_LAYOUT.listWidth }))} />
+            )}
+            <main class="detail">{detail}</main>
+          </div>
         )}
       </section>
-
-      {!wide && (layout.listCollapsed ? <span /> : (
-        <Splitter value={layout.listWidth} min={LIST_MIN} max={LIST_MAX} label={lt('toggleList')} onCollapse={toggleList}
-          onChange={(v) => setLayout((l) => ({ ...l, listWidth: v }))} onReset={() => setLayout((l) => ({ ...l, listWidth: DEFAULT_LAYOUT.listWidth }))} />
-      ))}
-      {!wide && (
-        <main class="detail">
-          {detail}
-        </main>
-      )}
       {switcher && (
         <QuickSwitcher clips={allClips} projects={projects} commands={commands} close={() => setSwitcher(false)}
           onOpen={(c, o) => { setQuery(''); showNote(c.id, o); }} />

@@ -82,21 +82,29 @@ export function openCardForm(o: { text?: string; picture?: string }): void {
   const placeImage = () => { if (image) sides[on === 'front' ? 0 : 1].append(image); };
   placeImage();
 
+  // The other kind of card: one sentence, some of its words hidden.
+  const sentence = el('textarea', { value: o.text ?? '' });
+  const hide = el('button', { type: 'button', textContent: t('hide') });
+  const clozeSide = el('label', { textContent: t('sentence') }, sentence);
+  let cloze = false;
+
   const error = el('div', { className: 'error' });
   error.setAttribute('role', 'alert');
   const save = el('button', { type: 'button', className: 'main', textContent: t('save') });
   const swap = el('button', { type: 'button', textContent: t('swap') });
   const cancel = el('button', { type: 'button', textContent: t('cancel') });
-  const box = el('div', { className: 'box' }, el('b', { textContent: t('title') }), ...sides, error, el('div', { className: 'row' }, swap, el('span', { className: 'grow' }), cancel, save));
+  const kind = el('button', { type: 'button', textContent: t('cloze') });
+  const head = el('div', { className: 'row' }, el('b', { className: 'grow', textContent: t('title') }), ...(o.picture ? [] : [kind]));
+  const box = el('div', { className: 'box' }, head, ...sides, error, el('div', { className: 'row' }, swap, el('span', { className: 'grow' }), cancel, save));
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', t('title'));
 
   const close = () => host.remove();
   const submit = async () => {
     if (save.disabled) return;
-    const missing = [question, answer].find((field, i) => !field.value.trim() && !(image && on === (i ? 'back' : 'front')));
+    const missing = cloze ? (/==[^=\n]+==/.test(sentence.value) ? undefined : sentence) : [question, answer].find((field, i) => !field.value.trim() && !(image && on === (i ? 'back' : 'front')));
     if (missing) {
-      error.textContent = t('empty');
+      error.textContent = t(cloze ? 'emptyCloze' : 'empty');
       missing.focus();
       return;
     }
@@ -104,7 +112,7 @@ export function openCardForm(o: { text?: string; picture?: string }): void {
     error.textContent = '';
     try {
       const picture = o.picture ? await readable(o.picture) : undefined;
-      const { note } = await send('card/add', { front: question.value, back: answer.value, ...(picture ? { picture, pictureOn: on } : {}) });
+      const { note } = await send('card/add', cloze ? { front: sentence.value, back: '', cloze } : { front: question.value, back: answer.value, ...(picture ? { picture, pictureOn: on } : {}) });
       box.replaceChildren(document.createTextNode(t('saved', { note })));
       setTimeout(close, DONE_MS);
     } catch (e) {
@@ -115,6 +123,23 @@ export function openCardForm(o: { text?: string; picture?: string }): void {
   const press = (button: HTMLElement, run: () => void) => button.addEventListener('click', (e) => { if (isTrustedEvent(e)) run(); });
   press(cancel, close);
   press(save, () => void submit());
+  press(hide, () => {
+    const { selectionStart: from, selectionEnd: to, value } = sentence;
+    const words = value.slice(from, to);
+    const text = words.trim();
+    if (!text) { error.textContent = t('emptyCloze'); return sentence.focus(); }
+    const at = from + words.indexOf(text);
+    sentence.value = `${value.slice(0, at)}==${text.replace(/==/g, '').replace(/\n+/g, ' ')}==${value.slice(at + text.length)}`;
+    error.textContent = '';
+    sentence.focus();
+  });
+  press(kind, () => {
+    cloze = !cloze;
+    error.textContent = '';
+    kind.textContent = t(cloze ? 'plain' : 'cloze');
+    if (cloze) { sides[0].replaceWith(clozeSide); sides[1].remove(); swap.replaceWith(hide); sentence.focus(); }
+    else { clozeSide.replaceWith(...sides); hide.replaceWith(swap); question.focus(); }
+  });
   press(swap, () => {
     [question.value, answer.value] = [answer.value, question.value];
     on = on === 'front' ? 'back' : 'front';

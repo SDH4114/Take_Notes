@@ -132,7 +132,8 @@ describe('Library workspace: tabs, split, panes, folders', () => {
     await act(() => rail(0).click());
     await act(() => rail(1).click());
     const cols = (host.querySelector('.lib') as HTMLElement).style.gridTemplateColumns;
-    expect(cols).toBe('auto 0px 0px 0px 0px minmax(0px, 1fr)');
+    expect(cols).toBe('auto 0px 0px minmax(0px, 1fr)');
+    expect((host.querySelector('.columns') as HTMLElement).style.gridTemplateColumns).toBe('0px 0px minmax(0px, 1fr)');
     expect(rail(0).getAttribute('aria-pressed')).toBe('false');
     await act(() => rail(0).click());
     expect((host.querySelector('.lib') as HTMLElement).style.gridTemplateColumns.startsWith('auto 240px')).toBe(true);

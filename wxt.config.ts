@@ -24,6 +24,7 @@ export default defineConfig({
       commands: {
         'tn-save-selection': { suggested_key: { default: 'Alt+Shift+S' }, description: 'Save selection to TakeNotes' },
         'tn-save-page': { suggested_key: { default: 'Alt+Shift+P' }, description: 'Save page to TakeNotes' },
+        'tn-new-card': { suggested_key: { default: 'Alt+Shift+C' }, description: 'New card in TakeNotes' },
       },
       ...(firefox
         ? {

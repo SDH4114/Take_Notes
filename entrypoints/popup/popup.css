@@ -22,3 +22,6 @@ body { width: 340px; }
 .pop-slate[open] { padding-bottom: 4px; }
 .pop-slate p { margin: 6px 8px; }
 .pop-slate .row { padding: 0 8px; }
+.pop .tags-field { margin-top: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.pop-capture { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pop-capture textarea { resize: none; height: auto; padding: 7px 9px; line-height: 1.4; }

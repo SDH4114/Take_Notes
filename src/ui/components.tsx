@@ -338,6 +338,8 @@ export async function runExport(subject: ExportSubject, format: ExportFormat): P
 /** "Export ▾" button. `extra` adds e.g. highlight exports to a project menu. */
 export function ExportMenu(p: {
   subject: ExportSubject; extra?: ExportSubject;
+  /** A group above the others: what is on the screen now, e.g. the board. */
+  lead?: { subject: ExportSubject; title: string };
   /** Only these formats of `extra` (e.g. just Anki for highlights). */
   extraFormats?: ExportFormat[];
   placement?: 'up' | 'down'; align?: 'left' | 'right';
@@ -359,10 +361,13 @@ export function ExportMenu(p: {
   // With an extra group the menu gets captions, so the two groups (whole project vs. highlights only) can't be confused.
   const caption = (k: ExportSubject['kind']) => (k === 'highlights' ? ut('menuHighlightsOnly') : k === 'project' ? ut('menuProjectAll') : undefined);
   const extraOptions = p.extra ? OPTIONS[p.extra.kind].filter((o) => !p.extraFormats || p.extraFormats.includes(o.format)) : [];
-  const items: MenuItem[] = OPTIONS[p.subject.kind].map((o, i) => ({
-    label: o.label(), hint: o.hint(), icon: o.icon, onSelect: () => void go(p.subject, o.format),
-    section: p.extra && i === 0 ? caption(p.subject.kind) : undefined,
+  const items: MenuItem[] = (p.lead ? OPTIONS[p.lead.subject.kind] : []).map((o, i) => ({
+    label: o.label(), hint: o.hint(), icon: o.icon, onSelect: () => void go(p.lead!.subject, o.format), section: i === 0 ? p.lead!.title : undefined,
   }));
+  items.push(...OPTIONS[p.subject.kind].map((o, i): MenuItem => ({
+    label: o.label(), hint: o.hint(), icon: o.icon, separatorBefore: !!p.lead && i === 0, onSelect: () => void go(p.subject, o.format),
+    section: p.extra && i === 0 ? caption(p.subject.kind) : undefined,
+  })));
   if (p.extra) {
     extraOptions.forEach((o, i) => items.push({
       label: o.label(), hint: o.hint(), icon: o.icon, separatorBefore: i === 0, section: i === 0 ? caption(p.extra!.kind) : undefined,

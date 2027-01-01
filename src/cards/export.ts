@@ -4,7 +4,7 @@ import type { Clip, Highlight } from '@/src/core/types';
 import { localizeImages } from '@/src/export/images';
 import { ankiSides, ankiTags } from '@/src/highlight/anki';
 import { buildApkg, guidOf, type AnkiCard } from './apkg';
-import { isCardsNote, readCards, withPictures } from './cards';
+import { hasCards, isCardsNote, readCards, withPictures } from './cards';
 
 const EXTENSIONS: Record<string, string> = { jpeg: 'jpg', 'svg+xml': 'svg' };
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -17,9 +17,6 @@ function forAnki(html: string): string {
   const single = /^<p>([\s\S]*)<\/p>$/.exec(math)?.[1];
   return single !== undefined && !single.includes('<p>') ? single : math;
 }
-
-/** A page that was saved whole may hold ` :: ` of its own (Haskell, C++): only own notes are read. */
-const hasCards = (c: Clip) => !c.source.url || isCardsNote(c.tags);
 
 export async function buildCards(clips: readonly Clip[], highlights: readonly Highlight[], fetchFn?: typeof fetch) {
   const media: Record<string, Uint8Array> = {};

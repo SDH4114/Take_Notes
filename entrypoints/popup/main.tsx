@@ -16,6 +16,9 @@ import { IconButton, Menu, ProjectPicker, UiProvider, errText, openLibrary, runE
 import { ut } from '@/src/ui/strings';
 import { SlateLink } from '@/src/slate/SlateLink';
 import { t as slt } from '@/src/slate/strings';
+import { Capture } from '@/src/desk/Capture';
+import { t as dt } from '@/src/desk/strings';
+import { TagField } from '@/src/ui/TagField';
 import { crawlerPath, findClipForUrl, isYoutubeWatchUrl } from './logic';
 import { DEFAULT_SITE_ACCESS, addSite, isActiveOn, isBlocked, siteOf, unblockUrl, type SiteAccess } from '@/src/sites/rules';
 import { getSiteAccess, onSiteAccessChanged, setSiteAccess } from '@/src/sites/store';
@@ -39,6 +42,9 @@ function App() {
   /** Caption tracks to choose from (YouTube language picker); null = picker hidden. */
   const [tracks, setTracks] = useState<TrackInfo[] | null>(null);
 
+  const [tags, setTags] = useState<string[]>([]);
+  const [knownTags, setKnownTags] = useState<string[]>([]);
+
   const fail = (e: unknown) => setStatus({ kind: 'error', text: t('error', { message: errText(e) }) });
 
   const loadProjects = async () => {
@@ -46,6 +52,10 @@ function App() {
     setProjects(list);
     return list;
   };
+
+  useEffect(() => {
+    send('tag/list').then((list) => setKnownTags(list.map((x) => x.tag))).catch(fail);
+  }, []);
 
   useEffect(() => {
     getSiteAccess().then(setAccess).catch(fail);
@@ -100,13 +110,13 @@ function App() {
 
   const savePage = () =>
     run(async () => {
-      const clip = await send('clip/savePage', { tabId: tab.id, projectId });
+      const clip = await send('clip/savePage', { tabId: tab.id, projectId, tags });
       return { kind: 'ok', text: t('saved', { title: clip.title }), clipId: clip.id };
     });
 
   const saveSelection = () =>
     run(async () => {
-      const clip = await send('clip/saveSelection', { tabId: tab.id, projectId });
+      const clip = await send('clip/saveSelection', { tabId: tab.id, projectId, tags });
       return clip
         ? { kind: 'ok', text: t('saved', { title: clip.title }), clipId: clip.id }
         : { kind: 'error', text: t('noSelection') };
@@ -204,6 +214,7 @@ function App() {
             projects={projects} value={projectId} onChange={chooseProject}
             onCreated={() => void loadProjects().catch(fail)}
           />
+          <TagField tags={tags} known={knownTags} label={dt('tagsForSave')} onChange={setTags} />
         </div>
 
         <div class="stack">
@@ -251,6 +262,8 @@ function App() {
             <span class="muted small line">{t('crawlHint')}</span>
           </span>
         </button>
+
+        <Capture projectId={projectId} onSaved={(text, clipId) => setStatus({ kind: 'ok', text, clipId })} onError={fail} />
 
         <details class="pop-slate">
           <summary><Icon name="link" size={14} />{slt('title')}</summary>

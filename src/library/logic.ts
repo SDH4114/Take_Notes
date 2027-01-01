@@ -42,11 +42,15 @@ export function moveId(ids: string[], id: string, target: string, where: 'before
 
 // ---------- URL state
 
-export type LibraryView = 'clips' | 'highlights' | 'books' | 'graph' | 'board';
+export type LibraryView = 'clips' | 'highlights' | 'books' | 'graph' | 'board' | DeskView;
+/** Pages about everything, not about one project. */
+export type DeskView = 'study' | 'plan' | 'cards' | 'tags';
+export const DESK: readonly DeskView[] = ['study', 'plan', 'cards', 'tags'];
+export const isDesk = (v: LibraryView): v is DeskView => (DESK as readonly string[]).includes(v);
 export interface LibraryState { project: string | null; clip: string | undefined; view: LibraryView }
-const VIEWS: LibraryView[] = ['clips', 'highlights', 'books', 'graph', 'board'];
+const VIEWS: LibraryView[] = ['clips', 'highlights', 'books', 'graph', 'board', ...DESK];
 /** Views that take the whole width (no list + detail split). */
-export const isWideView = (v: LibraryView): boolean => v === 'graph' || v === 'board';
+export const isWideView = (v: LibraryView): boolean => v === 'graph' || v === 'board' || isDesk(v);
 
 export function parseParams(search: string): LibraryState {
   const q = new URLSearchParams(search);

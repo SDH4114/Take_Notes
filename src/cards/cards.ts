@@ -16,12 +16,22 @@ const ITEM = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])(?:\s+|$))?(?:\[[ xX]\]\s+)?/;
 const FENCE = /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t][ \t>]*)*(`{3,}|~{3,})(.*)$/;
 const HIDDEN = /==([^=\n]+)==/g;
 
-export function readCards(markdown: string, tags: readonly string[] = []): Card[] {
+/** How a card is written: one line, a line that asks both ways, lines around a `?`, or hidden words. */
+export type CardKind = 'line' | 'both' | 'block' | 'cloze';
+/** A card and the lines it takes. `flip`: the second of the two cards of a `:::` line. */
+export interface Written extends Card { kind: CardKind; from: number; to: number; flip?: boolean }
+
+/** A page that was saved whole may hold ` :: ` of its own (Haskell, C++): only own notes are read. */
+export const hasCards = (c: { source: { url: string }; tags: readonly string[] }): boolean => !c.source.url || isCardsNote(c.tags);
+
+export const readCards = (markdown: string, tags: readonly string[] = []): Card[] => findCards(markdown, tags).map(({ front, back }) => ({ front, back }));
+
+export function findCards(markdown: string, tags: readonly string[] = []): Written[] {
   const hidden = isCardsNote(tags);
   const lines = markdown.split(/\r?\n/);
-  const out: Card[] = [];
-  const add = (front: string, back: string) => {
-    if (front.trim() && back.trim()) out.push({ front: front.trim(), back: back.trim() });
+  const out: Written[] = [];
+  const add = (front: string, back: string, kind: CardKind, from: number, to = from, flip = false) => {
+    if (front.trim() && back.trim()) out.push({ front: front.trim(), back: back.trim(), kind, from, to, ...(flip ? { flip } : {}) });
   };
   const filled = (i: number) => !!lines[i]?.trim();
   let at = 0;
@@ -48,7 +58,7 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
       while (from > top && filled(from - 1)) from--;
       let to = at + 1;
       while (filled(to + 1)) to++;
-      add(lines.slice(from, at).join('\n'), lines.slice(at + 1, to + 1).join('\n'));
+      add(lines.slice(from, at).join('\n'), lines.slice(at + 1, to + 1).join('\n'), 'block', from, to);
       at = to;
       top = to + 1;
       continue;
@@ -60,15 +70,15 @@ export function readCards(markdown: string, tags: readonly string[] = []): Card[
     const one = open.indexOf(' :: ');
     if (both >= 0) {
       const [a, b] = [words.slice(0, both), words.slice(both + 5)];
-      add(a, b);
-      add(b, a);
+      add(a, b, 'both', at);
+      add(b, a, 'both', at, at, true);
       top = at + 1;
     } else if (one >= 0) {
-      add(words.slice(0, one), words.slice(one + 4));
+      add(words.slice(0, one), words.slice(one + 4), 'line', at);
       top = at + 1;
     } else if (hidden) {
       const plain = (s: string) => s.replace(HIDDEN, '$1');
-      for (const m of open.matchAll(HIDDEN)) add(`${plain(words.slice(0, m.index))}[…]${plain(words.slice(m.index + m[0].length))}`, plain(words));
+      for (const m of open.matchAll(HIDDEN)) add(`${plain(words.slice(0, m.index))}[…]${plain(words.slice(m.index + m[0].length))}`, plain(words), 'cloze', at);
     }
   }
   return out;
@@ -82,9 +92,42 @@ const tidy = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean
 
 /** The lines of a new card. A side may already hold a picture (`![][img-1]`). */
 export function cardText(front: string, back: string): string {
-  const [a, b] = [tidy(plainAngles(front)), tidy(plainAngles(back))];
+  return join(tidy(plainAngles(front)), tidy(plainAngles(back)));
+}
+
+function join(a: string, b: string, sign = '::'): string {
   const oneLine = !`${a}${b}`.includes('\n') && !ITEM.exec(a)?.[0];
-  return oneLine ? `${a} :: ${b}` : `${a}\n?\n${b}`;
+  return oneLine ? `${a} ${sign} ${b}` : `${a}\n?\n${b}`;
+}
+
+/** A sentence with ==hidden words==; '' when nothing is hidden in it. */
+export function clozeText(sentence: string): string {
+  const text = tidy(plainAngles(sentence)).replace(/\n/g, ' ');
+  return text.search(HIDDEN) >= 0 ? text : '';
+}
+
+/** What the page that shows a card knows about it; the note may have changed since. */
+export type CardPlace = Pick<Written, 'front' | 'back' | 'kind' | 'from'>;
+
+/** The note with other words on the card, or without it (`null`). Null: the card is not there any more. */
+export function changeCard(markdown: string, tags: readonly string[], place: CardPlace, next: Card | null): string | null {
+  const same = findCards(markdown, tags).filter((c) => c.kind === place.kind && c.front === place.front && c.back === place.back);
+  const card = same.sort((a, b) => Math.abs(a.from - place.from) - Math.abs(b.from - place.from))[0];
+  if (!card || (next && card.kind === 'cloze')) return null;
+  const lines = markdown.split(/\r?\n/);
+  const before = lines.slice(0, card.from);
+  const after = lines.slice(card.to + 1);
+  let middle: string[] = [];
+  if (next) {
+    const [a, b] = [tidy(next.front), tidy(next.back)];
+    if (!a || !b) return null;
+    const text = card.kind === 'block' ? `${a}\n?\n${b}` : join(a, b, card.kind === 'both' ? ':::' : '::');
+    if (text.includes('\n')) {
+      // Lines next to it would become a part of the question or the answer.
+      middle = [...(before.at(-1)?.trim() ? [''] : []), ...text.split('\n'), ...(after[0]?.trim() ? [''] : [])];
+    } else middle = [`${ITEM.exec(lines[card.from]!)?.[0] ?? ''}${text}`];
+  } else if (!before.at(-1)?.trim() && !after[0]?.trim()) after.shift();
+  return [...before, ...middle, ...after].join('\n');
 }
 
 // ---------------------------------------------------------------- pictures: `![alt][img-1]` + `[img-1]: <data:…>` at the end

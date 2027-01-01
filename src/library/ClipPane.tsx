@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { send } from '@/src/core/messages';
 import { assets as assetStore, clips as clipStore } from '@/src/core/storage';
 import type { Clip, Highlight, Project } from '@/src/core/types';
-import { normTag } from './graph';
 import { folderPath, samePath } from './folders';
 import { domainOf, ExportMenu, errText, IconButton, Menu, useUi } from '@/src/ui/components';
+import { TagField } from '@/src/ui/TagField';
 import { MarkdownEditor, type EditorApi } from '@/src/ui/editor';
 import { Icon } from '@/src/ui/icons';
 import { ut } from '@/src/ui/strings';
@@ -42,6 +42,7 @@ export function ClipPane(p: {
   highlights?: Highlight[]; focusHighlight?: string;
   /** Open the note a [[wikilink]] points to. */
   onOpenLink?: (title: string) => void;
+  knownTags?: readonly string[];
   folders?: string[]; onMoveToFolder?: (folder: string | null) => void;
 }) {
   const ui = useUi();
@@ -140,20 +141,12 @@ export function ClipPane(p: {
   const tagsRef = useRef(tags);
   const tagSaves = useRef(0);
   useEffect(() => { if (!tagSaves.current) { tagsRef.current = p.clip.tags; setTags(p.clip.tags); } }, [p.clip.tags.join('\n')]);
-  const [tagInput, setTagInput] = useState('');
   const saveTags = (next: string[]) => {
     tagsRef.current = next;
     setTags(next);
     tagSaves.current++;
     void persist({ tags: next }).finally(() => { tagSaves.current--; });
   };
-  const addTags = (raw: string) => {
-    const cur = tagsRef.current;
-    const add = raw.split(/[,\s]+/).map(normTag).filter(Boolean).filter((t) => !cur.includes(t));
-    setTagInput('');
-    if (add.length) saveTags([...cur, ...add]);
-  };
-
   const move = async (projectId: string | null, name: string) => {
     await persist({ projectId });
     ui.toast(lt('moved', { name }));
@@ -222,30 +215,11 @@ export function ClipPane(p: {
       </header>
 
       <div class="note-field">
-        <label class="label" for="clip-note">{lt('myNote')}</label>
-        <textarea id="clip-note" ref={noteRef} class="input" rows={1} value={draft.note} placeholder={lt('notePlaceholder')}
+        <textarea aria-label={lt('myNote')} title={lt('myNote')} ref={noteRef} class="input" rows={1} value={draft.note} placeholder={lt('notePlaceholder')}
           onInput={(e) => edit({ note: e.currentTarget.value })} />
       </div>
 
-      <div class="tags-field" aria-label={lt('tags')}>
-        <Icon name="tag" size={13} />
-        {tags.map((t) => (
-          <span key={t} class="tag-chip">#{t}
-            <button type="button" class="tag-x" title={ut('delete')} aria-label={`${ut('delete')} #${t}`}
-              onClick={() => saveTags(tags.filter((x) => x !== t))}><Icon name="x" size={10} stroke={2.4} /></button>
-          </span>
-        ))}
-        <input class="tag-input" value={tagInput} placeholder={tags.length ? '' : lt('addTags')} aria-label={lt('addTags')}
-          onInput={(e) => {
-            const v = e.currentTarget.value;
-            if (/[,\s]$/.test(v)) addTags(v); else setTagInput(v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); addTags(tagInput); }
-            if (e.key === 'Backspace' && !tagInput && tags.length) saveTags(tags.slice(0, -1));
-          }}
-          onBlur={() => { if (tagInput.trim()) addTags(tagInput); }} />
-      </div>
+      <TagField tags={tags} known={p.knownTags} label={lt('addTags')} onChange={saveTags} />
 
       <div class="pane-body">
         <div class="pane-editor">

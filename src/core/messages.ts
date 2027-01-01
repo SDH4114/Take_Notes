@@ -10,13 +10,14 @@ import type {
   Book, Clip, CrawlProgress, ExportFormat, ExtractResult, Highlight,
   HighlightColor, Project, SourceMeta, TocEntry, TrackInfo,
 } from './types';
-import type { SlateState } from '@/src/slate/protocol';
+import type { Card, CardPlace } from '@/src/cards/cards';
+import type { PlanAct, SlatePlan, SlateState, SlateStudy, StudyAct } from '@/src/slate/protocol';
 
 /** Messages handled by the background script. */
 export interface BackgroundMessages {
   // clips (owner: extract module)
-  'clip/savePage': [{ tabId?: number; projectId?: string | null }, Clip];
-  'clip/saveSelection': [{ tabId?: number; projectId?: string | null }, Clip | null];
+  'clip/savePage': [{ tabId?: number; projectId?: string | null; tags?: string[] }, Clip];
+  'clip/saveSelection': [{ tabId?: number; projectId?: string | null; tags?: string[] }, Clip | null];
   // projects & clips CRUD (owner: projects module)
   'project/list': [void, Project[]];
   'project/create': [{ name: string; description?: string }, Project];
@@ -48,7 +49,15 @@ export interface BackgroundMessages {
   'highlight/open': [{ id: string }, void];
   // cards and pictures from pages (owner: cards module)
   /** Write a card into the cards note of the active project. `picture`: address of an image on the page. */
-  'card/add': [{ front: string; back: string; picture?: string; pictureOn?: 'front' | 'back' }, { note: string }];
+  'card/add': [{ front: string; back: string; /** `front` is a sentence with ==hidden words==. */ cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back' }, { note: string }];
+  /** Other words on a card of a note, or the card taken out (`next: null`). */
+  'card/change': [{ clip: string; card: CardPlace; next: Card | null }, void];
+  // tags and quick capture (owner: desk module)
+  'tag/list': [void, { tag: string; n: number }[]];
+  /** In all notes: another name (with everything nested in it), or none. Answers how many notes changed. */
+  'tag/rename': [{ from: string; to: string | null }, number];
+  /** A thought into the notes list of the project. */
+  'thought/add': [{ text: string; projectId: string | null }, Clip];
   // crawler (owner: crawl module)
   'crawl/detectToc': [{ tabId?: number }, TocEntry[]];
   'crawl/start': [{ title: string; rootUrl: string; entries: TocEntry[] }, { started: true }];
@@ -73,6 +82,10 @@ export interface BackgroundMessages {
   /** Exchange changes now, if there are any. */
   'slate/sync': [void, SlateState];
   'slate/unlink': [void, SlateState];
+  /** Cards of today from the app; `act` is done before. Refusals come as the kind of SlateError. */
+  'slate/study': [{ act?: StudyAct }, SlateStudy];
+  /** Tasks of the app up to `until`. */
+  'slate/plan': [{ until: string; act?: PlanAct }, SlatePlan];
 }
 
 /** Messages handled by the content script (sent with tabs.sendMessage). */

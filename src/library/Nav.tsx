@@ -7,15 +7,21 @@ import { Icon, Logo } from '@/src/ui/icons';
 import { ut } from '@/src/ui/strings';
 import type { BookSummary } from './Lists';
 import { ImportMenu } from './ImportMenu';
+import { DESK, type DeskView } from './logic';
+import { t as dt } from '@/src/desk/strings';
 import { lt } from './strings';
+
+const DESK_ICONS = { study: 'cap', plan: 'calendar', cards: 'layers', tags: 'tag' } as const;
 
 export function Nav(p: {
   projects: Project[]; counts: Map<string | null, number>; books: BookSummary[];
+  desk: DeskView | undefined; onDesk: (v: DeskView) => void;
   activeProject: string | null; booksActive: boolean; activeBook: string | undefined;
   query: string; onQuery: (q: string) => void; searchRef: Ref<HTMLInputElement>;
   onSelectProject: (id: string | null) => void; onRename: (pr: Project) => void; onDelete: (pr: Project) => void;
   onNewProject: () => void; onImported: (projectId: string | null) => void; onSelectBook: (id: string) => void; onOpenBooks: () => void;
 }) {
+  const here = !p.booksActive && !p.desk;
   const count = (id: string | null) => p.counts.get(id) ?? 0;
   return (
     <nav class="nav">
@@ -33,11 +39,13 @@ export function Nav(p: {
       </div>
 
       <div class="nav-scroll">
+        {DESK.map((v) => <NavRow key={v} icon={DESK_ICONS[v]} label={dt(v)} active={p.desk === v} onClick={() => p.onDesk(v)} />)}
+
         <div class="nav-section">{lt('projects')}</div>
-        <NavRow icon="inbox" label={ut('inbox')} count={count(null)} active={!p.booksActive && p.activeProject === null}
+        <NavRow icon="inbox" label={ut('inbox')} count={count(null)} active={here && p.activeProject === null}
           onClick={() => p.onSelectProject(null)} />
         {p.projects.map((pr) => (
-          <NavRow key={pr.id} icon="folder" label={pr.name} count={count(pr.id)} active={!p.booksActive && p.activeProject === pr.id}
+          <NavRow key={pr.id} icon="folder" label={pr.name} count={count(pr.id)} active={here && p.activeProject === pr.id}
             onClick={() => p.onSelectProject(pr.id)}
             actions={<>
               <IconButton icon="pencil" size="sm" title={ut('rename')} onClick={() => p.onRename(pr)} />
@@ -65,7 +73,7 @@ export function Nav(p: {
 }
 
 function NavRow(p: {
-  icon: 'inbox' | 'folder' | 'book'; label: string; count?: number; active: boolean; onClick: () => void;
+  icon: 'inbox' | 'folder' | 'book' | (typeof DESK_ICONS)[DeskView]; label: string; count?: number; active: boolean; onClick: () => void;
   actions?: ComponentChildren;
 }) {
   return (

@@ -6,7 +6,7 @@ import type { SlateState } from './protocol';
 import { t } from './strings';
 
 /** Connection to the Slate app on this computer: a code once, then changes go both ways by themselves. */
-export function SlateLink() {
+export function SlateLink({ onChange }: { onChange?: () => void } = {}) {
   const ui = useUi();
   const [state, setState] = useState<SlateState | null>(null);
   const [code, setCode] = useState('');
@@ -38,10 +38,10 @@ export function SlateLink() {
     if (await run(async () => {
       if (!(await consent)) throw new Error('consent');
       return send('slate/pair', { code });
-    })) setCode('');
+    })) { setCode(''); onChange?.(); }
   };
   const disconnect = async () => {
-    if (await ui.confirm(t('disconnect'), { message: t('disconnectText'), okLabel: t('disconnect') })) await run(() => send('slate/unlink'));
+    if (await ui.confirm(t('disconnect'), { message: t('disconnectText'), okLabel: t('disconnect') })) await run(() => send('slate/unlink')).then(onChange);
   };
 
   return (

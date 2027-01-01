@@ -1,18 +1,19 @@
 // Cards and pictures taken from web pages: context menus, and writing them into notes.
 import { browser } from 'wxt/browser';
 import { dom } from '@/src/core/dom';
-import { broadcast, sendToTab, type BackgroundMessages, type Handlers } from '@/src/core/messages';
+import { broadcast, resolveTabId, sendToTab, type BackgroundMessages, type Handlers } from '@/src/core/messages';
 import { activeProjectId, clips } from '@/src/core/storage';
 import type { Clip, SourceMeta } from '@/src/core/types';
 import { newId, normalizeUrl, nowIso } from '@/src/core/util';
 import { serialClip, updateClip } from '@/src/projects/background';
-import { CARDS_TAG, addCard, addPicture, appendText, cardText, isCardsNote, pageHeading } from './cards';
+import { CARDS_TAG, addCard, addPicture, appendText, cardText, changeCard, clozeText, isCardsNote, pageHeading } from './cards';
 import { fetchPicture, PictureError } from './picture';
 import { t } from './strings';
 
 export const MENU_CARD = 'tn-card';
 export const MENU_CARD_PICTURE = 'tn-card-picture';
 export const MENU_PICTURE = 'tn-picture';
+export const COMMAND_CARD = 'tn-new-card';
 
 /** Called from entrypoints/background.ts after contextMenus.removeAll() on install/update. */
 export function createCardMenus(): void {
@@ -40,17 +41,20 @@ async function write(note: Clip | undefined, fresh: Pick<Clip, 'title' | 'source
 }
 
 export async function saveCard(
-  card: { front: string; back: string; picture?: string; pictureOn?: 'front' | 'back' }, page: { url: string; title: string },
+  card: { front: string; back: string; cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back' }, page: { url: string; title: string },
 ): Promise<Clip> {
-  const data = card.picture ? await picture(card.picture) : null;
+  const hidden = card.cloze ? clozeText(card.front) : '';
+  if (card.cloze && !hidden) throw new Error(t('emptyCloze'));
+  const data = card.picture && !card.cloze ? await picture(card.picture) : null;
   const side = (text: string, here: boolean) => ({ text: text.trim(), here: here && !!data });
   const [front, back] = [side(card.front, card.pictureOn !== 'back'), side(card.back, card.pictureOn === 'back')];
-  if ([front, back].some((s) => !s.text && !s.here)) throw new Error(t('empty'));
+  if (!card.cloze && [front, back].some((s) => !s.text && !s.here)) throw new Error(t('empty'));
   const projectId = await activeProjectId();
   return serialClip(async () => {
     const note = (await clips.listByProject(projectId)).find((c) => !c.source.url && isCardsNote(c.tags));
     const title = t('noteTitle');
     return write(note, { title, projectId, tags: [CARDS_TAG], source: { url: '', title, authors: [], accessed: nowIso() } }, (markdown) => {
+      if (hidden) return addCard(markdown, pageHeading(page.title, page.url), hidden);
       const kept = data ? addPicture(markdown, data) : { markdown, label: '' };
       const [a, b] = [front, back].map((s) => [s.here ? `![][${kept.label}]` : '', s.text].filter(Boolean).join(s.text.includes('\n') ? '\n' : ' '));
       return addCard(kept.markdown, pageHeading(page.title, page.url), cardText(a!, b!));
@@ -89,7 +93,17 @@ export function setupCardsBackground(): Handlers<BackgroundMessages> {
     };
     work().catch((e) => console.warn('[take-notes] card or picture from the menu failed', e));
   });
+  browser.commands?.onCommand?.addListener((command) => {
+    if (command !== COMMAND_CARD) return;
+    void resolveTabId().then((id) => sendToTab(id, 'content/newCard', {})).catch((e) => console.warn('[take-notes] card by the shortcut failed', e));
+  });
   return {
+    'card/change': ({ clip: id, card, next }) => serialClip(async () => {
+      const clip = await clips.get(id);
+      const markdown = clip && changeCard(clip.markdown, clip.tags, card, next);
+      if (!clip || markdown == null) throw new Error(t('cardGone'));
+      await updateClip({ ...clip, markdown });
+    }),
     'card/add': async (card, sender) => {
       const { tab } = sender;
       const note = await saveCard(card, { url: normalizeUrl(tab?.url ?? sender.url ?? ''), title: tab?.title ?? '' });

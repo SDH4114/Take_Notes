@@ -201,3 +201,11 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 
 /* scrollbars */
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+/* ---------- tags as chips (Library, popup) */
+.tags-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; max-width: 816px; margin: 0 auto; padding: 0 28px 10px; color: var(--muted); }
+.tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 4px 0 8px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; }
+.tag-chip.sm { height: 18px; padding: 0 6px; font-size: 11px; }
+.tag-x { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .6; }
+.tag-x:hover { opacity: 1; background: var(--bg-hover); }
+.tag-input { flex: 1; min-width: 120px; height: 22px; border: 0; outline: 0; background: transparent; color: var(--fg); font: 12.5px var(--font); }

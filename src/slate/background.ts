@@ -5,11 +5,13 @@ import { onDataChanged, type BackgroundMessages, type Handlers } from '@/src/cor
 import { db } from '@/src/core/storage';
 import { nowIso } from '@/src/core/util';
 import { hasConsent } from './consent';
-import { SLATE_URL, type SlateAnswer, type SlateError, type SlateState } from './protocol';
+import { SLATE_URL, type PlanAct, type SlateAnswer, type SlateError, type SlatePlan, type SlateState, type SlateStudy, type StudyAct } from './protocol';
 import { exchange } from './sync';
 
 /** In IndexedDB, not in storage.local: content scripts must not be able to read the token. */
 const LINK_KEY = 'slate';
+/** The last answer about tasks, to look at while the app is closed. */
+const PLAN_KEY = 'slate-plan';
 /** In storage.local: survives a restart of the background or the browser. Missing = there may be changes. */
 const CLEAN_KEY = 'tn-slate-clean';
 const ALARM = 'tn-slate';
@@ -42,7 +44,7 @@ async function post<T>(path: string, body: unknown, token?: string): Promise<T> 
   }
   const data = (await res.json().catch(() => ({}))) as T & { detail?: string };
   if (res.ok) return data;
-  const kinds: Record<number, SlateError> = { 401: 'refused', 403: 'code', 409: 'vault' };
+  const kinds: Record<number, SlateError> = { 401: 'refused', 403: 'code', 404: 'old', 409: 'vault' };
   throw new SlateFailure(kinds[res.status] ?? 'failed', data.detail ?? `HTTP ${res.status}`);
 }
 
@@ -121,6 +123,36 @@ async function pair(code: string): Promise<SlateState> {
   return state();
 }
 
+/** The day where the person is, not in Greenwich. */
+export const localDay = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** The page shows its own words for each kind of refusal. */
+async function borrow<T>(path: string, body: unknown): Promise<T> {
+  const link = await getLink();
+  if (!link) throw new Error('unlinked');
+  return post<T>(path, body, link.token).catch((e: unknown) => {
+    throw e instanceof SlateFailure && e.kind !== 'failed' ? new Error(e.kind) : e;
+  });
+}
+
+async function study(act?: StudyAct): Promise<SlateStudy> {
+  // Cards written here a moment ago are to be asked too.
+  if (!act && (await getLink())) await sync();
+  return borrow('/study', { today: localDay(), act });
+}
+
+async function plan(until: string, act?: PlanAct): Promise<SlatePlan> {
+  try {
+    const answer = await borrow<SlatePlan>('/plan', { today: localDay(), until, act });
+    await (await db()).put('kv', answer.tasks, PLAN_KEY);
+    return answer;
+  } catch (e) {
+    const last = (await (await db()).get('kv', PLAN_KEY)) as SlatePlan['tasks'] | undefined;
+    if (act || !last || !(e instanceof Error) || e.message !== 'offline') throw e;
+    return { tasks: last, stale: true };
+  }
+}
+
 export function setupSlateBackground(): Handlers<BackgroundMessages> {
   browser.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void sync(); });
   onDataChanged((kind) => {
@@ -133,8 +165,11 @@ export function setupSlateBackground(): Handlers<BackgroundMessages> {
     'slate/state': state,
     'slate/pair': ({ code }) => pair(code),
     'slate/sync': async () => { await sync(); return state(); },
+    'slate/study': ({ act }) => study(act),
+    'slate/plan': ({ until, act }) => plan(until, act),
     'slate/unlink': async () => {
       await (await db()).delete('kv', LINK_KEY);
+      await (await db()).delete('kv', PLAN_KEY);
       await browser.alarms.clear(ALARM);
       return state();
     },
