@@ -4,6 +4,7 @@ import { browser } from 'wxt/browser';
 import { onDataChanged, type BackgroundMessages, type Handlers } from '@/src/core/messages';
 import { db } from '@/src/core/storage';
 import { nowIso } from '@/src/core/util';
+import { hasConsent } from './consent';
 import { SLATE_URL, type SlateAnswer, type SlateError, type SlateState } from './protocol';
 import { exchange } from './sync';
 
@@ -29,6 +30,7 @@ const allowed = (): Promise<boolean> =>
   Promise.resolve().then(() => browser.permissions.contains({ origins: [`http://${new URL(SLATE_URL).hostname}/*`] })).catch(() => true);
 
 async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
+  if (!(await hasConsent())) throw new SlateFailure('consent');
   let res: Response;
   try {
     res = await fetch(SLATE_URL + path, {

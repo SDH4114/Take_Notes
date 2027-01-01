@@ -16,6 +16,9 @@ vi.mock('@/src/core/messages', () => ({
   onBroadcast: vi.fn(() => () => {}),
 }));
 
+const consent = vi.hoisted(() => ({ given: true, asked: 0 }));
+vi.mock('@/src/slate/consent', () => ({ askConsent: async () => { consent.asked++; return consent.given; } }));
+
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 async function show(): Promise<HTMLElement> {
   const root = document.createElement('div');
@@ -32,9 +35,18 @@ async function connect(root: HTMLElement): Promise<string> {
   return root.querySelector('.toasts')!.textContent ?? '';
 }
 
-beforeEach(() => { document.body.replaceChildren(); state = { linked: false }; refusal = ''; });
+beforeEach(() => { document.body.replaceChildren(); state = { linked: false }; refusal = ''; consent.given = true; consent.asked = 0; });
 
 describe('messages of the connection', () => {
+  it('sends no code without the consent of the user', async () => {
+    consent.given = false;
+    refusal = 'sent all the same';
+    const root = await show();
+    expect(consent.asked).toBe(0);
+    expect(await connect(root)).toContain('may not hand data over');
+    expect(consent.asked).toBe(1);
+  });
+
   // Slate listens for a new browser only while it shows a live code, so "no answer" while pairing is not "open the app".
   it('pairing without an answer asks for a new code', async () => {
     refusal = 'offline';

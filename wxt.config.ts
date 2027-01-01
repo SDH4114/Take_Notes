@@ -34,8 +34,8 @@ export default defineConfig({
               // Add-on ID = owner. Changing it makes Firefox treat this as a different add-on (old local data is not carried over).
               id: 'take-notes@amikolabs.com',
               strict_min_version: '140.0',
-              // Everything stays local; nothing is collected or transmitted.
-              data_collection_permissions: { required: ['none'] },
+              // Nothing leaves the browser until the user connects the Slate app on this computer: src/slate/consent.ts asks then.
+              data_collection_permissions: { required: ['none'], optional: ['browsingActivity', 'websiteContent'] },
             },
             // Firefox for Android supports data_collection_permissions only from 142.
             gecko_android: { strict_min_version: '142.0' },

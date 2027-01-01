@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { send } from '@/src/core/messages';
 import { errText, useUi } from '@/src/ui/components';
+import { askConsent } from './consent';
 import type { SlateState } from './protocol';
 import { t } from './strings';
 
@@ -21,7 +22,7 @@ export function SlateLink() {
       const kind = errText(e);
       // Only pairing can fail for want of an answer: there the app may be open, with its code gone.
       ui.toast(kind === 'offline' ? t('err_pairOffline')
-        : ['blocked', 'code', 'vault'].includes(kind) ? t(`err_${kind}` as 'err_code') : t('err_failed', { detail: kind }), true);
+        : ['blocked', 'consent', 'code', 'vault'].includes(kind) ? t(`err_${kind}` as 'err_code') : t('err_failed', { detail: kind }), true);
       return false;
     } finally {
       setBusy(false);
@@ -33,7 +34,11 @@ export function SlateLink() {
 
   const connect = async (e: Event) => {
     e.preventDefault();
-    if (await run(() => send('slate/pair', { code }))) setCode('');
+    const consent = askConsent(); // before anything is awaited
+    if (await run(async () => {
+      if (!(await consent)) throw new Error('consent');
+      return send('slate/pair', { code });
+    })) setCode('');
   };
   const disconnect = async () => {
     if (await ui.confirm(t('disconnect'), { message: t('disconnectText'), okLabel: t('disconnect') })) await run(() => send('slate/unlink'));

@@ -229,6 +229,7 @@ export const slate = {
   err_offline: 'Slate 没有响应。打开该应用后会自动开始同步。如果你已在 Slate 中断开此浏览器，请在这里也断开后重新连接。',
   err_pairOffline: 'Slate 没有响应。请打开它，点击“连接浏览器”，然后在此输入新代码。',
   err_blocked: '浏览器阻止了 TakeNotes 访问 Slate。请在浏览器的扩展设置中允许该扩展访问所有网站。',
+  err_consent: 'Firefox 未获准向 Slate 传送数据。请点击“连接”并同意；如果浏览器已连接，请先在此处断开。',
   err_refused: 'Slate 不再识别此浏览器。请断开后重新连接。',
   err_code: '代码错误或已过期。请在 Slate 中获取新代码。',
   err_vault: 'Slate 中没有打开此浏览器的笔记文件夹：没有打开任何文件夹，或打开的是另一个文件夹。',

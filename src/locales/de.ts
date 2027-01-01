@@ -229,6 +229,7 @@ export const slate = {
   err_offline: 'Slate antwortet nicht. Öffnen Sie die App: Der Abgleich startet von selbst. Wenn Sie diesen Browser in Slate getrennt haben, trennen Sie ihn auch hier und verbinden Sie ihn neu.',
   err_pairOffline: 'Slate antwortet nicht. Öffnen Sie die App, klicken Sie auf „Browser verbinden“ und geben Sie hier den neuen Code ein.',
   err_blocked: 'Der Browser lässt TakeNotes nicht zu Slate. Erlauben Sie der Erweiterung in den Erweiterungseinstellungen des Browsers den Zugriff auf alle Websites.',
+  err_consent: 'Firefox darf keine Daten an Slate übergeben. Klicken Sie auf „Verbinden“ und stimmen Sie zu; ist der Browser schon verbunden, trennen Sie ihn hier zuerst.',
   err_refused: 'Slate kennt diesen Browser nicht mehr. Trennen und verbinden Sie ihn neu.',
   err_code: 'Der Code ist falsch oder abgelaufen. Holen Sie sich in Slate einen neuen.',
   err_vault: 'Der Notizordner dieses Browsers ist in Slate nicht geöffnet: Entweder ist kein Ordner offen oder ein anderer Ordner.',
