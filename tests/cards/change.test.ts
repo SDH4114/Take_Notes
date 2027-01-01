@@ -39,4 +39,9 @@ describe('a card in the text of its note', () => {
     expect(clozeText('nothing')).toBe('');
     expect(readCards(clozeText('The ==light== turns'), ['cards'])).toHaveLength(1);
   });
+  it('code with :: in it stays as it was written', () => {
+    const md = 'Path in C++? :: `std :: vec` or `a::b`';
+    expect(changeCard(md, [], at(md), { front: 'Path?', back: '`std :: vec` or `a::b`' })).toBe('Path? :: `std :: vec` or `a::b`');
+    expect(readCards('Path? :: `std :: vec` or `a::b`')).toHaveLength(1);
+  });
 });

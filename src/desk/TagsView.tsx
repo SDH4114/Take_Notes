@@ -4,7 +4,7 @@ import { send } from '@/src/core/messages';
 import { colorHex } from '@/src/core/colors';
 import type { Clip, Highlight } from '@/src/core/types';
 import { clipHighlightUrl } from '@/src/core/util';
-import { clipTags, normTag } from '@/src/library/graph';
+import { clipTags } from '@/src/library/graph';
 import { clipIcon, relativeDate, snippet } from '@/src/library/logic';
 import { Empty, errText, IconButton, useUi } from '@/src/ui/components';
 import { Icon } from '@/src/ui/icons';
@@ -12,7 +12,7 @@ import { ut } from '@/src/ui/strings';
 import { allCards } from './CardsView';
 import { Side } from './Side';
 import { t } from './strings';
-import { tagHolds, tagTree } from './tags';
+import { tagHolds, tagName, tagTree } from './tags';
 
 const MOST = 100;
 
@@ -32,14 +32,14 @@ export function TagsView(p: { clips: Clip[]; highlights: Highlight[]; onOpen: (c
     if (!tag) return;
     try {
       const n = await send('tag/rename', { from: tag, to });
-      if (to) setPicked(normTag(to));
+      if (to) setPicked(tagName(to));
       await p.onChanged();
       ui.toast(t('changedNotes', { n }));
     } catch (e) { ui.toast(errText(e), true); }
   };
   const rename = async () => {
     const to = await ui.prompt(`${t('renameTag')} #${tag}`, { value: tag!, placeholder: t('mergeHint'), okLabel: ut('save') });
-    if (to && normTag(to) !== tag) await change(to);
+    if (to && tagName(to) && tagName(to) !== tag) await change(to);
   };
   const remove = async () => {
     if (await ui.confirm(t('deleteTag'), { message: t('deleteTagText', { tag: tag! }), okLabel: t('deleteTag'), danger: true })) await change(null);

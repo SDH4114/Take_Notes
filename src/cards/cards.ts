@@ -87,8 +87,8 @@ export function findCards(markdown: string, tags: readonly string[] = []): Writt
 /** `<` from a page is text, not a tag; code keeps it as it is. */
 const plainAngles = (s: string) => s.split(/(`[^`\n]*`)/).map((p, i) => (i % 2 ? p : p.replace(/</g, '\\<'))).join('');
 const tidy = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-  // A lonely `?`, a fence or a `::` inside a side would end the card or begin another.
-  .map((l) => (l === '?' ? '\\?' : l.replace(/^(```|~~~)/, '\\$1').replace(/(^|\s)::/g, '$1\\::'))).join('\n');
+  // A lonely `?`, a fence or a `::` inside a side would end the card or begin another. In `code` it does not.
+  .map((l) => (l === '?' ? '\\?' : l.replace(/^(```|~~~)/, '\\$1').replace(/(`[^`]*`)|(^|\s)::/g, (_, code?: string, before = '') => code ?? `${before}\\::`))).join('\n');
 
 /** The lines of a new card. A side may already hold a picture (`![][img-1]`). */
 export function cardText(front: string, back: string): string {

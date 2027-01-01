@@ -34,6 +34,13 @@ describe('tags and quick notes', () => {
     expect(await desk['tag/list']!(undefined, me)).toEqual([{ tag: 'other', n: 1 }, { tag: 'z', n: 2 }, { tag: 'z/y', n: 1 }]);
     await expect(Promise.resolve(desk['tag/rename']!({ from: 'z', to: '#' }, me))).resolves.toBe(0);
   });
+  it('a name keeps only what a tag in the text may have', async () => {
+    const desk = setupDeskBackground();
+    await clips.put(clip('a', null, [], 'see #cpp now'));
+    await desk['tag/rename']!({ from: 'cpp', to: 'c++ (new)' }, me);
+    expect((await clips.get('a'))!.markdown).toBe('see #c-new now');
+    expect(await desk['tag/list']!(undefined, me)).toEqual([{ tag: 'c-new', n: 1 }]);
+  });
   it('thoughts sent together land in one note', async () => {
     const desk = setupDeskBackground();
     await Promise.all(['1', '2', '3'].map((text) => desk['thought/add']!({ text, projectId: 'p1' }, me)));

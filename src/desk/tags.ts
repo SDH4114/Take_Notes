@@ -27,6 +27,9 @@ export function tagTree(clips: readonly Clip[]): TagNode[] {
   return sorted.map((tag) => ({ tag, name: key(tag).at(-1)!, depth: key(tag).length - 1, n: count.get(tag)! }));
 }
 
+/** A name typed by a person, with only what a `#tag` in the text may have. */
+export const tagName = (typed: string): string => normTag(typed).replace(/[^\p{L}\p{N}_\-/]+/gu, '-').replace(/-{2,}/g, '-').replace(/^[-/]+|[-/]+$/g, '');
+
 /** What `tag` is called after the change; undefined: it has nothing to do with it, null: it goes. */
 function renamed(tag: string, from: string, to: string | null): string | null | undefined {
   const plain = normTag(tag);

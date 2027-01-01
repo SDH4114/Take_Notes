@@ -8,7 +8,7 @@ import { normTag } from '@/src/library/graph';
 import { serialClip, updateClip } from '@/src/projects/background';
 import { LANGS } from '@/src/core/i18n';
 import { dict, t } from './strings';
-import { renameTag, tagTree } from './tags';
+import { renameTag, tagName, tagTree } from './tags';
 import { addThought } from './thoughts';
 
 async function allClips(): Promise<Clip[]> {
@@ -23,7 +23,7 @@ export function setupDeskBackground(): Handlers<BackgroundMessages> {
   return {
     'tag/list': async () => tagTree(await allClips()).map(({ tag, n }) => ({ tag, n })),
     'tag/rename': ({ from, to }) => serialClip(async () => {
-      const [old, next] = [normTag(from), to === null ? null : normTag(to).replace(/^\/+|\/+$/g, '')];
+      const [old, next] = [normTag(from), to === null ? null : tagName(to)];
       if (!old || next === '' || next === old) return 0;
       const changed = (await allClips()).map((c) => renameTag(c, old, next)).filter((c): c is Clip => !!c);
       for (const clip of changed) await updateClip(clip);
