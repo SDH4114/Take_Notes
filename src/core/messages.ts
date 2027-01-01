@@ -49,7 +49,7 @@ export interface BackgroundMessages {
   'highlight/open': [{ id: string }, void];
   // cards and pictures from pages (owner: cards module)
   /** Write a card into the cards note of the active project. `picture`: address of an image on the page. */
-  'card/add': [{ front: string; back: string; /** `front` is a sentence with ==hidden words==. */ cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back' }, { note: string }];
+  'card/add': [{ front: string; back: string; /** `front` is a sentence with ==hidden words==. */ cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back'; /** Written in the Library, not on a page: the project it goes to. */ own?: { projectId: string | null } }, { note: string }];
   /** Other words on a card of a note, or the card taken out (`next: null`). */
   'card/change': [{ clip: string; card: CardPlace; next: Card | null }, void];
   // tags and quick capture (owner: desk module)

@@ -342,6 +342,9 @@ body.resizing iframe, body.resizing .cm-editor { pointer-events: none; }
 .card-row .crumb { min-width: 0; max-width: 60%; }
 .card-row .icon-btn { opacity: .55; }
 .card-row:hover .icon-btn, .card-row .icon-btn:focus-visible { opacity: 1; }
+.card-new { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; max-width: 860px; margin-bottom: 20px; }
+.card-new .row { grid-column: 1 / -1; }
+.card-new select.input { width: auto; max-width: 240px; height: 32px; }
 .card-edit { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 
 .tags-page { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; padding: 0 24px 0 10px; overflow: hidden; }
@@ -381,6 +384,12 @@ body.resizing iframe, body.resizing .cm-editor { pointer-events: none; }
 .plan { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 32px; }
 .plan-add { display: flex; gap: 8px; }
 .plan-note { margin: 0 0 14px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--fg-sub); font-size: 12.5px; }
+.fold { display: inline-flex; align-items: center; gap: 6px; margin-left: -4px; padding: 3px 8px 3px 4px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.plan-tasks h3 { margin: 14px 0 4px; }
+.fold:hover { background: var(--bg-hover); }
+.fold small { margin-left: 2px; }
+.fold svg { color: var(--muted); transition: transform .12s; }
+.fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .tasks { margin: 0; padding: 0; list-style: none; }
 .plan-add + .tasks { margin-top: 14px; }
 .task { display: flex; align-items: flex-start; gap: 10px; padding: 7px 6px; border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.4; }
@@ -405,6 +414,7 @@ body.resizing iframe, body.resizing .cm-editor { pointer-events: none; }
 .month-task.late { background: var(--danger-soft); }
 .month-task.done { background: transparent; color: var(--muted); text-decoration: line-through; }
 .month-day small { color: var(--muted); font-size: 11px; }
+@container work (max-width: 560px) { .card-new { grid-template-columns: minmax(0, 1fr); } }
 @container work (max-width: 860px) { .plan { grid-template-columns: minmax(0, 1fr); } .tags-page { grid-template-columns: 180px minmax(0, 1fr); gap: 16px; } }
 
 .gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; padding: 32px 24px 12vh; text-align: center; overflow: auto; }

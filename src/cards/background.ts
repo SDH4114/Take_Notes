@@ -1,13 +1,14 @@
 // Cards and pictures taken from web pages: context menus, and writing them into notes.
 import { browser } from 'wxt/browser';
 import { dom } from '@/src/core/dom';
-import { broadcast, resolveTabId, sendToTab, type BackgroundMessages, type Handlers } from '@/src/core/messages';
+import { broadcast, isFromWebPage, resolveTabId, sendToTab, type BackgroundMessages, type Handlers } from '@/src/core/messages';
 import { activeProjectId, clips } from '@/src/core/storage';
 import type { Clip, SourceMeta } from '@/src/core/types';
 import { newId, normalizeUrl, nowIso } from '@/src/core/util';
 import { serialClip, updateClip } from '@/src/projects/background';
 import { CARDS_TAG, addCard, addPicture, appendText, cardText, changeCard, clozeText, isCardsNote, pageHeading } from './cards';
 import { fetchPicture, PictureError } from './picture';
+import { t as dt } from '@/src/desk/strings';
 import { t } from './strings';
 
 export const MENU_CARD = 'tn-card';
@@ -41,7 +42,7 @@ async function write(note: Clip | undefined, fresh: Pick<Clip, 'title' | 'source
 }
 
 export async function saveCard(
-  card: { front: string; back: string; cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back' }, page: { url: string; title: string },
+  card: { front: string; back: string; cloze?: boolean; picture?: string; pictureOn?: 'front' | 'back' }, page: { url: string; title: string }, project?: string | null,
 ): Promise<Clip> {
   const hidden = card.cloze ? clozeText(card.front) : '';
   if (card.cloze && !hidden) throw new Error(t('emptyCloze'));
@@ -49,7 +50,7 @@ export async function saveCard(
   const side = (text: string, here: boolean) => ({ text: text.trim(), here: here && !!data });
   const [front, back] = [side(card.front, card.pictureOn !== 'back'), side(card.back, card.pictureOn === 'back')];
   if (!card.cloze && [front, back].some((s) => !s.text && !s.here)) throw new Error(t('empty'));
-  const projectId = await activeProjectId();
+  const projectId = project === undefined ? await activeProjectId() : project;
   return serialClip(async () => {
     const note = (await clips.listByProject(projectId)).find((c) => !c.source.url && isCardsNote(c.tags));
     const title = t('noteTitle');
@@ -104,7 +105,9 @@ export function setupCardsBackground(): Handlers<BackgroundMessages> {
       if (!clip || markdown == null) throw new Error(t('cardGone'));
       await updateClip({ ...clip, markdown });
     }),
-    'card/add': async (card, sender) => {
+    'card/add': async ({ own, ...card }, sender) => {
+      // Under a heading without an address: it must not seem to come from the page of the card above.
+      if (own && !isFromWebPage(sender)) return { note: (await saveCard(card, { url: '', title: dt('ownCards') }, own.projectId)).title };
       const { tab } = sender;
       const note = await saveCard(card, { url: normalizeUrl(tab?.url ?? sender.url ?? ''), title: tab?.title ?? '' });
       return { note: note.title };

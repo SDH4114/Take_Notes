@@ -40,7 +40,7 @@ npm run typecheck
 - **Folders**: Library → folder button next to "New note"; drag notes onto a folder or use the folder menu in a note. Folders are linked in the graph and become folders in the export.
 - **Highlight notes**: a short note (shown on the site) and a long Markdown note (only in the Library).
 - **Anki cards**: select text and press the card button next to the colours, or right-click a picture → “Anki card with this picture”. Cards are kept in the note “Cards” as `question :: answer`. Right-click → “Save the picture to a note” keeps just the picture.
-- **Cards, tags, quick notes**: the Library has a page with all cards (find, edit, delete) and one with all tags (rename or merge everywhere). Alt+Shift+C makes a card from the selection, also with hidden words. The popup takes a quick thought.
+- **Cards, tags, quick notes**: the Library has a page with all cards (write, find, edit, delete) and one with all tags (rename or merge everywhere). Alt+Shift+C makes a card from the selection, also with hidden words. The popup takes a quick thought.
 - **With Slate 0.10.1 or newer**: review today's cards and see the calendar and tasks of the app right in the Library.
 - **Slate**: open “Slate app” in the popup and type the code from Slate (Settings → Connections → TakeNotes); notes, pictures and cards then go both ways.
 - **Export**: a single note from the note itself (.md / .md + images / PDF). Library → "Download project": Markdown (.zip) or PDF (.zip), both with notes in folders, `highlights/` (one file per highlight), the board and an index; Anki cards with pictures (.apkg) from the notes and highlights. On the Board tab: "Download board" as .md (Obsidian Kanban format) or PDF (landscape).

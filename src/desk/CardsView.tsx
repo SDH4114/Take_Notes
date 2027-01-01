@@ -1,5 +1,5 @@
 // All cards written in the notes: find, edit, delete, go to the note or the page.
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { findCards, hasCards, withPictures, type Card, type Written } from '@/src/cards/cards';
 import { send } from '@/src/core/messages';
 import type { Clip, Project } from '@/src/core/types';
@@ -7,6 +7,7 @@ import { isHttpUrl } from '@/src/core/util';
 import { Empty, errText, IconButton, INBOX, useUi } from '@/src/ui/components';
 import { Icon } from '@/src/ui/icons';
 import { ut } from '@/src/ui/strings';
+import { t as ct } from '@/src/cards/strings';
 import { Side } from './Side';
 import { t } from './strings';
 
@@ -30,12 +31,59 @@ export function allCards(clips: readonly Clip[]): Found[] {
   });
 }
 
+/** Stays open: cards are written one after another. */
+function NewCard(p: { projects: Project[]; project: string; onAdded: () => Promise<void>; onClose?: () => void }) {
+  const ui = useUi();
+  const [front, setFront] = useState(''), [back, setBack] = useState('');
+  const [project, setProject] = useState(p.project || INBOX);
+  const question = useRef<HTMLTextAreaElement>(null), busy = useRef(false);
+  // Opened by its button: ready to type. `autofocus` works only while a page loads.
+  useEffect(() => { if (p.onClose) question.current?.focus(); }, []);
+  useEffect(() => { if (p.project) setProject(p.project); }, [p.project]);
+  const ready = !!front.trim() && !!back.trim();
+  const add = async () => {
+    if (!ready || busy.current) return;
+    busy.current = true;
+    try {
+      const { note } = await send('card/add', { front, back, own: { projectId: project === INBOX ? null : project } });
+      setFront('');
+      setBack('');
+      question.current?.focus();
+      const linked = await send('slate/state').then((s) => s.linked && !s.error, () => false);
+      ui.toast(linked ? t('cardAddedSlate') : t('cardAdded', { note }));
+      await p.onAdded();
+    } catch (e) { ui.toast(errText(e), true); } finally { busy.current = false; }
+  };
+  return (
+    <form class="card-new" aria-label={ct('title')} onSubmit={(e) => { e.preventDefault(); void add(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') p.onClose?.();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void add(); }
+      }}>
+      <textarea ref={question} class="input" rows={3} placeholder={t('question')} aria-label={t('question')} value={front} onInput={(e) => setFront(e.currentTarget.value)} />
+      <textarea class="input" rows={3} placeholder={t('answer')} aria-label={t('answer')} value={back} onInput={(e) => setBack(e.currentTarget.value)} />
+      <div class="row">
+        <select class="input" value={project} aria-label={ut('project')} onChange={(e) => setProject(e.currentTarget.value)}>
+          <option value={INBOX}>{ut('inbox')}</option>
+          {p.projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+        <span class="grow" />
+        {p.onClose && <button type="button" class="btn ghost" onClick={p.onClose}>{ut('cancel')}</button>}
+        <button type="submit" class="btn primary" disabled={!ready}>{t('add')}</button>
+      </div>
+    </form>
+  );
+}
+
 export function CardsView(p: { clips: Clip[]; projects: Project[]; onOpen: (c: Clip) => void; onChanged: () => Promise<void> }) {
   const ui = useUi();
   const [query, setQuery] = useState('');
   const [project, setProject] = useState('');
   const [limit, setLimit] = useState(PAGE);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ key: string; front: string; back: string } | null>(null);
+  const edited = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => edited.current?.focus(), [editing?.key]);
   const all = useMemo(() => allCards(p.clips), [p.clips]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -55,9 +103,13 @@ export function CardsView(p: { clips: Clip[]; projects: Project[]; onOpen: (c: C
     if (await ui.confirm(t('deleteCard'), { message: t('deleteCardText', { note: f.clip.title }), okLabel: ut('delete'), danger: true })) await change(f, null);
   };
 
-  if (!all.length) return <div class="page"><Empty icon="layers" title={t('noCards')} text={t('noCardsText')} /></div>;
+  // The first card leaves the form where it was: the next one is likely to follow.
+  const added = async () => { setAdding(true); await p.onChanged(); };
+  const form = (adding || !all.length) && <NewCard key="new" projects={p.projects} project={project} onAdded={added} onClose={all.length ? () => setAdding(false) : undefined} />;
+  if (!all.length) return <div class="page">{form}<Empty icon="layers" title={t('noCards')} text={t('noCardsText')} /></div>;
   return (
     <div class="page">
+      {form}
       <div class="page-tools">
         <label class="search"><Icon name="search" size={14} />
           <input class="search-input" value={query} placeholder={t('searchCards')} aria-label={t('searchCards')} onInput={(e) => { setQuery(e.currentTarget.value); setLimit(PAGE); }} /></label>
@@ -66,6 +118,8 @@ export function CardsView(p: { clips: Clip[]; projects: Project[]; onOpen: (c: C
           {p.projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
         <span class="muted small">{t('nCards', { n: shown.length })}</span>
+        <span class="grow" />
+        {!adding && <button type="button" class="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} />{ct('title')}</button>}
       </div>
       <ul class="cards">
         {shown.slice(0, limit).map((f) => {
@@ -79,7 +133,7 @@ export function CardsView(p: { clips: Clip[]; projects: Project[]; onOpen: (c: C
                     if (e.key === 'Escape') setEditing(null);
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void change(f, { front: editing.front, back: editing.back }); }
                   }}>
-                  <textarea class="input" rows={3} autoFocus aria-label={t('question')} value={editing.front} onInput={(e) => setEditing({ ...editing, front: e.currentTarget.value })} />
+                  <textarea ref={edited} class="input" rows={3} aria-label={t('question')} value={editing.front} onInput={(e) => setEditing({ ...editing, front: e.currentTarget.value })} />
                   <textarea class="input" rows={3} aria-label={t('answer')} value={editing.back} onInput={(e) => setEditing({ ...editing, back: e.currentTarget.value })} />
                   <div class="row"><button type="submit" class="btn primary sm" disabled={!editing.front.trim() || !editing.back.trim()}>{ut('save')}</button>
                     <button type="button" class="btn ghost sm" onClick={() => setEditing(null)}>{ut('cancel')}</button></div>

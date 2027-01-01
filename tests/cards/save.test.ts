@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { unzipSync } from 'fflate';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { saveCard, savePicture } from '@/src/cards/background';
+import { saveCard, savePicture, setupCardsBackground } from '@/src/cards/background';
+import { allCards } from '@/src/desk/CardsView';
 import { buildCards, cardsPackage } from '@/src/cards/export';
 import { clips, db, projects, settings } from '@/src/core/storage';
 import type { Clip, Highlight } from '@/src/core/types';
@@ -20,6 +21,27 @@ beforeEach(async () => {
   await projects.put({ id: 'p1', name: 'Физика', citationStyle: 'gost', createdAt: T, updatedAt: T });
   await settings.set({ defaultProjectId: 'p1' });
   give(PNG, 'image/png');
+});
+
+describe('cards written in the Library', () => {
+  beforeEach(() => {
+    vi.spyOn(fakeBrowser.contextMenus.onClicked, 'addListener').mockImplementation(() => {});
+    vi.spyOn(fakeBrowser.commands.onCommand, 'addListener').mockImplementation(() => {});
+  });
+  it('go to the chosen project, and do not seem to come from a page', async () => {
+    const add = setupCardsBackground()['card/add']!;
+    await saveCard({ front: 'a', back: 'b' }, page, null);
+    await add({ front: 'Свет?', back: 'волна', own: { projectId: null } }, { url: fakeBrowser.runtime.getURL('/library.html' as never) } as never);
+    expect(await clips.listByProject('p1')).toHaveLength(0);
+    const [note] = await clips.listByProject(null);
+    const found = allCards([note!]);
+    expect(found.map((f) => [f.card.front, f.url])).toEqual([['a', 'https://e.com/light'], ['Свет?', '']]);
+  });
+  it('a web page cannot choose the project', async () => {
+    await setupCardsBackground()['card/add']!({ front: 'x', back: 'y', own: { projectId: null } }, { url: 'https://e.com/', tab: { url: 'https://e.com/', title: 'E' } } as never);
+    expect(await clips.listByProject(null)).toHaveLength(0);
+    expect((await clips.listByProject('p1'))[0]!.markdown).toContain('(<https://e.com/>)');
+  });
 });
 
 describe('cards from a page', () => {

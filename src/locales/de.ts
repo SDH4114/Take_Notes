@@ -278,7 +278,7 @@ export const desk = {
   searchCards: 'Karte suchen…',
   allProjects: 'Alle Projekte',
   noCards: 'Noch keine Karten',
-  noCardsText: 'Markieren Sie Text auf einer Website und drücken Sie Alt+Shift+C. Oder schreiben Sie in einer Notiz „Frage :: Antwort“.',
+  noCardsText: 'Schreiben Sie die erste gleich hier. Oder markieren Sie Text auf einer Website und drücken Sie Alt+Shift+C. Oder schreiben Sie in einer Notiz „Frage :: Antwort“.',
   editCard: 'Karte bearbeiten',
   deleteCard: 'Karte löschen?',
   deleteCardText: 'Die Zeile der Karte verschwindet aus der Notiz „{note}“.',
@@ -327,4 +327,7 @@ export const desk = {
   prev: 'Früher',
   next: 'Später',
   moved: 'Diese Aufgabe wurde in Slate geändert. Die Liste ist jetzt aktuell.',
+  ownCards: 'Meine Karten',
+  cardAdded: 'Die Karte steht in der Notiz „{note}“',
+  cardAddedSlate: 'Die Karte ist hinzugefügt und bald auch in Slate',
 };

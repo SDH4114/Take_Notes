@@ -9,6 +9,13 @@ import { SlateGate } from './SlateGate';
 import { t } from './strings';
 
 const REFRESH_MS = 20_000;
+const FOLDED_KEY = 'tn-plan-folded';
+const readFolded = (): string[] => {
+  try {
+    const got: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    return Array.isArray(got) ? got.filter((x): x is string => typeof x === 'string') : [];
+  } catch { return []; }
+};
 const byTime = (a: SlateTask, b: SlateTask) => (a.date ?? '9').localeCompare(b.date ?? '9') || (a.time ?? '99').localeCompare(b.time ?? '99');
 
 export interface Group { id: 'late' | 'today' | 'soon' | 'someday'; tasks: SlateTask[] }
@@ -35,6 +42,12 @@ export function PlanView() {
   const [month, setMonth] = useState(() => monthStart(now));
   const [day, setDay] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [folded, setFolded] = useState(readFolded);
+  const fold = (id: string) => {
+    const next = folded.includes(id) ? folded.filter((x) => x !== id) : [...folded, id];
+    setFolded(next);
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* storage unavailable: until the page is closed */ }
+  };
   const grid = useMemo(() => monthGrid(month), [month]);
   const until = grid.at(-1)!;
   const turn = useRef(0);
@@ -99,7 +112,11 @@ export function PlanView() {
         </form>
         {day ? (here.length ? <ul class="tasks">{here.map(row)}</ul> : <p class="muted">{t('noTasks')}</p>)
           : groups.length ? groups.map((g) => (
-            <div key={g.id}><h3 class={g.id === 'late' ? 'late' : ''}>{t(g.id)}<small>{g.tasks.length}</small></h3><ul class="tasks">{g.tasks.map(row)}</ul></div>
+            <div key={g.id}>
+              <h3 class={g.id === 'late' ? 'late' : ''}><button type="button" class="fold" aria-expanded={!folded.includes(g.id)} onClick={() => fold(g.id)}>
+                <Icon name="chevronDown" size={13} />{t(g.id)}<small>{g.tasks.length}</small></button></h3>
+              {!folded.includes(g.id) && <ul class="tasks">{g.tasks.map(row)}</ul>}
+            </div>
           )) : <p class="muted">{t('noTasks')}</p>}
       </section>
       <section class="plan-month" aria-label={monthName(month)}>

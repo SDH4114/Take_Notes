@@ -278,7 +278,7 @@ export const desk = {
   searchCards: 'Kart tap…',
   allProjects: 'Bütün layihələr',
   noCards: 'Hələ kart yoxdur',
-  noCardsText: 'Saytda mətni seçin və Alt+Shift+C basın. Və ya qeydə «sual :: cavab» sətri yazın.',
+  noCardsText: 'Birincisini elə burada yazın. Və ya saytda mətni seçin və Alt+Shift+C basın. Və ya qeydə «sual :: cavab» sətri yazın.',
   editCard: 'Kartı dəyiş',
   deleteCard: 'Kart silinsin?',
   deleteCardText: 'Kartın sətri «{note}» qeydindən silinəcək.',
@@ -327,4 +327,7 @@ export const desk = {
   prev: 'Əvvəl',
   next: 'Sonra',
   moved: 'Bu iş Slate-də artıq dəyişib. Siyahı yeniləndi.',
+  ownCards: 'Mənim kartlarım',
+  cardAdded: 'Kart «{note}» qeydinə əlavə olundu',
+  cardAddedSlate: 'Kart əlavə olundu, tezliklə Slate-də də olacaq',
 };

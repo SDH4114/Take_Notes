@@ -13,7 +13,7 @@ type K =
   | 'renameTag' | 'mergeHint' | 'deleteTag' | 'deleteTagText' | 'changedNotes' | 'withSlate' | 'studyPitch' | 'planPitch' | 'getSlate' | 'openSlate'
   | 'retry' | 'stale' | 'left' | 'show' | 'again' | 'hard' | 'good' | 'easy' | 'today' | 'days'
   | 'undo' | 'studyDone' | 'studyDoneText' | 'late' | 'soon' | 'someday' | 'newTask' | 'add' | 'noTasks' | 'moveTask'
-  | 'allTasks' | 'prev' | 'next' | 'moved';
+  | 'allTasks' | 'prev' | 'next' | 'moved' | 'ownCards' | 'cardAdded' | 'cardAddedSlate';
 
 export const dict: Dict<K> = {
   ru: {
@@ -32,7 +32,7 @@ export const dict: Dict<K> = {
     searchCards: 'Найти карточку…',
     allProjects: 'Все проекты',
     noCards: 'Карточек пока нет',
-    noCardsText: 'Выделите текст на сайте и нажмите Alt+Shift+C. Или напишите в заметке строку «вопрос :: ответ».',
+    noCardsText: 'Напишите первую прямо здесь. Ещё можно выделить текст на сайте и нажать Alt+Shift+C или добавить в заметку строку «вопрос :: ответ».',
     editCard: 'Изменить карточку',
     deleteCard: 'Удалить карточку?',
     deleteCardText: 'Строка карточки исчезнет из заметки «{note}».',
@@ -81,6 +81,9 @@ export const dict: Dict<K> = {
     prev: 'Раньше',
     next: 'Позже',
     moved: 'Это дело уже изменилось в Slate. Список обновлён.',
+    ownCards: 'Мои карточки',
+    cardAdded: 'Карточка добавлена в заметку «{note}»',
+    cardAddedSlate: 'Карточка добавлена, скоро она будет и в Slate',
   },
   en: {
     cards: 'Cards',
@@ -98,7 +101,7 @@ export const dict: Dict<K> = {
     searchCards: 'Find a card…',
     allProjects: 'All projects',
     noCards: 'No cards yet',
-    noCardsText: 'Select text on a site and press Alt+Shift+C. Or write a line “question :: answer” in a note.',
+    noCardsText: 'Write the first one right here. You can also select text on a site and press Alt+Shift+C, or add a line “question :: answer” to a note.',
     editCard: 'Edit the card',
     deleteCard: 'Delete the card?',
     deleteCardText: 'The line of the card goes from the note “{note}”.',
@@ -147,6 +150,9 @@ export const dict: Dict<K> = {
     prev: 'Earlier',
     next: 'Later',
     moved: 'This task has changed in Slate. The list is up to date now.',
+    ownCards: 'My cards',
+    cardAdded: 'The card is in the note “{note}”',
+    cardAddedSlate: 'The card is added and will soon be in Slate, too',
   },
   az: az.desk, de: de.desk, fr: fr.desk, ja: ja.desk, zh: zh.desk,
 };

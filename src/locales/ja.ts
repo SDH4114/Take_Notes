@@ -278,7 +278,7 @@ export const desk = {
   searchCards: 'カードを検索…',
   allProjects: 'すべてのプロジェクト',
   noCards: 'カードはまだありません',
-  noCardsText: 'サイトで文字を選択して Alt+Shift+C を押すか、ノートに「質問 :: 答え」と書いてください。',
+  noCardsText: '最初のカードはここで書けます。サイトで文字を選択して Alt+Shift+C を押すか、ノートに「質問 :: 答え」と書いても作れます。',
   editCard: 'カードを編集',
   deleteCard: 'カードを削除しますか？',
   deleteCardText: 'カードの行がノート「{note}」から消えます。',
@@ -327,4 +327,7 @@ export const desk = {
   prev: '前へ',
   next: '次へ',
   moved: 'このタスクは Slate で変更されました。一覧を更新しました。',
+  ownCards: '自分のカード',
+  cardAdded: 'カードをノート「{note}」に追加しました',
+  cardAddedSlate: 'カードを追加しました。まもなく Slate にも入ります',
 };

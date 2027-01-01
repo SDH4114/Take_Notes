@@ -278,7 +278,7 @@ export const desk = {
   searchCards: '查找卡片…',
   allProjects: '所有项目',
   noCards: '还没有卡片',
-  noCardsText: '在网页上选择文字并按 Alt+Shift+C，或在笔记中写一行“问题 :: 答案”。',
+  noCardsText: '可以直接在这里写第一张。也可以在网页上选择文字并按 Alt+Shift+C，或在笔记中写一行“问题 :: 答案”。',
   editCard: '编辑卡片',
   deleteCard: '删除卡片？',
   deleteCardText: '卡片所在行将从笔记“{note}”中删除。',
@@ -327,4 +327,7 @@ export const desk = {
   prev: '向前',
   next: '向后',
   moved: '此任务已在 Slate 中更改。列表已更新。',
+  ownCards: '我的卡片',
+  cardAdded: '卡片已添加到笔记“{note}”',
+  cardAddedSlate: '卡片已添加，很快也会出现在 Slate 中',
 };
